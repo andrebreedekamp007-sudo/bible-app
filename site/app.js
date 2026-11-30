@@ -1,6 +1,7 @@
 // The Word Today: a small single-page Bible reader.
 // Pages are chosen by the address's #hash:
 //   #home  #mat (book)  #mat-5 (chapter)  #mat-5-reflection
+//   #feel (feelings finder)  #feel-anxious (one feeling)
 (() => {
   'use strict';
 
@@ -8,6 +9,7 @@
   const crumb = document.getElementById('crumb');
   const cache = new Map();
   let books = [];
+  let feelings = [];
 
   // ---------- storage (optional: the app works without it) ----------
   const store = {
@@ -110,6 +112,9 @@
       <section class="intro">
         <h1>The whole Bible, with a reflection on every chapter.</h1>
         <p>Read a chapter, then see what happened back then and what it means for life today, told through true stories.</p>
+      </section>
+      ${feelingsCard()}
+      <section>
         <a class="continue" href="${cont.href}"><div><small>${cont.label}</small><strong>${esc(cont.name)}</strong></div><span class="arrow" aria-hidden="true">→</span></a>
       </section>
       <h2 class="label">Reflections ready</h2>
@@ -143,6 +148,65 @@
         <li><a href="#${book.code.toLowerCase()}-${c}" aria-label="Chapter ${c}${has.has(c) ? ', has a reflection' : ''}">${c}${has.has(c) ? '<span class="dot"></span>' : ''}</a></li>`).join('')}
       </ul>
       ${book.reflections.length ? '<div class="legend"><span class="dot"></span> Chapter has a reflection</div>' : ''}`;
+  }
+
+  // ---------- feelings finder ----------
+  const feelLink = (f) => `<a class="chip" href="#feel-${f.slug}">${esc(f.label)}</a>`;
+  const feelingsCard = () => `
+      <section class="feel-card" aria-labelledby="feel-q">
+        <h2 id="feel-q">How are you feeling today?</h2>
+        <p>Choose what fits, and find chapters that speak to it.</p>
+        <div class="chips">${feelings.map(feelLink).join('')}</div>
+      </section>`;
+  const feelNudge = () => `
+      <a class="feel-nudge" href="#feel"><span>How are you feeling today?</span><strong>Find a chapter for it →</strong></a>`;
+  const helpline = () => `
+      <aside class="helpline" aria-label="Get help now">
+        <strong>If you are thinking about ending your life, please talk to someone today.</strong>
+        <p>In South Africa, the SADAG Suicide Crisis Helpline is free and open 24 hours: <a href="tel:0800567567">0800&nbsp;567&nbsp;567</a>. Anywhere else, call your local emergency number or go to your nearest hospital. You matter to God, and you matter to the people around you.</p>
+      </aside>`;
+
+  function renderFeelings() {
+    setCrumb('');
+    document.title = 'How are you feeling? · The Word Today';
+    app.innerHTML = `
+      <div class="book-head">
+        <div class="eyebrow">Feelings</div>
+        <h1>How are you feeling today?</h1>
+        <p>Whatever you are carrying, the Bible has been there. Choose what fits, and we’ll suggest a few chapters to read.</p>
+      </div>
+      <div class="chips big">${feelings.map(feelLink).join('')}</div>
+      <p class="small-help">Feeling hopeless or unsafe? In South Africa, call the free 24-hour SADAG Suicide Crisis Helpline on <a href="tel:0800567567">0800&nbsp;567&nbsp;567</a>.</p>`;
+  }
+
+  async function renderFeeling(f) {
+    setCrumb('');
+    document.title = `${f.label} · The Word Today`;
+    const items = f.chapters.map((c) => {
+      const [code, ch] = c.ref.split(' ');
+      const book = bookBy(code);
+      return { ...c, book, ch: +ch, has: book.reflections.includes(+ch) };
+    }).sort((a, b) => b.has - a.has); // chapters with a reflection first
+    const titles = await Promise.all(items.map((it) =>
+      it.has ? getJSON(`data/reflections/${it.book.code}.json`).then((r) => r[it.ch]?.title).catch(() => null) : null));
+    app.innerHTML = `
+      <div class="book-head">
+        <a class="back" href="#feel">← All feelings</a>
+        <h1>${esc(f.label)}</h1>
+        <p class="feel-intro">${esc(f.intro)}</p>
+      </div>
+      ${f.help ? helpline() : ''}
+      <h2 class="label">Chapters to read</h2>
+      <ul class="feel-list">${items.map((it, i) => `
+        <li><a href="#${it.book.code.toLowerCase()}-${it.ch}">
+          <span class="ref">${esc(one(it.book))} ${it.ch}</span>
+          ${titles[i] ? `<strong>${esc(titles[i])}</strong>` : ''}
+          <span class="why">${markName(esc(it.why))}</span>
+          <span class="tag">${it.has ? 'Chapter + reflection' : 'Chapter'} →</span>
+        </a></li>`).join('')}
+      </ul>
+      <h2 class="label">Something else?</h2>
+      <div class="chips">${feelings.filter((x) => x !== f).map(feelLink).join('')}</div>`;
   }
 
   function neighbours(book, ch) {
@@ -181,6 +245,7 @@
              <a class="go" href="#${book.code.toLowerCase()}-${ch}-reflection">Read the full reflection · ${reflection.minutes} min →</a>
            </section>`
         : `<div class="after"><small>Reflection</small><span>A reflection on this chapter is coming soon.</span></div>`}
+      ${feelNudge()}
       ${pager(book, ch)}`;
   }
 
@@ -198,6 +263,7 @@
         ${r.keyText ? `<blockquote class="key">${markName(esc(r.keyText))}<cite>${esc(one(book))} ${esc(r.keyRef)}</cite></blockquote>` : ''}
         <div class="body">${markName(r.html)}</div>
       </article>
+      ${feelNudge()}
       ${pager(book, ch)}`;
   }
 
@@ -207,7 +273,9 @@
     const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
     let m;
     try {
-      if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)-reflection$/)) && bookBy(m[1])) await renderReflection(bookBy(m[1]), +m[2]);
+      if (h === 'feel') renderFeelings();
+      else if ((m = h.match(/^feel-([a-z]+)$/)) && feelings.find((f) => f.slug === m[1])) await renderFeeling(feelings.find((f) => f.slug === m[1]));
+      else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)-reflection$/)) && bookBy(m[1])) await renderReflection(bookBy(m[1]), +m[2]);
       else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)$/)) && bookBy(m[1])) {
         const b = bookBy(m[1]);
         await renderChapter(b, Math.min(Math.max(1, +m[2]), b.chapters));
@@ -221,8 +289,9 @@
   }
 
   applySettings();
-  getJSON('data/books.json').then((b) => {
+  Promise.all([getJSON('data/books.json'), getJSON('data/feelings.json').catch(() => [])]).then(([b, f]) => {
     books = b;
+    feelings = f;
     window.addEventListener('hashchange', route);
     route();
   }).catch(() => { app.innerHTML = '<p class="loading">The Bible text couldn’t load. Check your connection and try again.</p>'; });

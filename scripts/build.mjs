@@ -53,7 +53,8 @@ const inline = (s) => {
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/\u0000(\d+)\u0000/g, (m, i) => {
       const [text, url] = links[i];
-      return `<a href="${esc(url).replace(/"/g, '&quot;')}" target="_blank" rel="noopener">${esc(smart(text))}</a>`;
+      const label = esc(smart(text)).replace(/\*(.+?)\*/g, '<em>$1</em>');
+      return `<a href="${esc(url).replace(/"/g, '&quot;')}" target="_blank" rel="noopener">${label}</a>`;
     });
 };
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -163,6 +164,23 @@ if (problems.length) {
   console.error(problems.join('\n'));
   if (checkOnly) process.exit(1);
 }
+// ---------- Feelings finder ----------
+// content/feelings.json: a feeling, a few comforting sentences, and chapters that help ("MAT 6").
+const feelings = JSON.parse(fs.readFileSync(path.join(root, 'content/feelings.json'), 'utf8'));
+const feelingProblems = [];
+for (const f of feelings) {
+  if (!/^[a-z]+$/.test(f.slug) || !f.label || !f.intro || !f.chapters?.length) feelingProblems.push(`${f.slug}: needs slug, label, intro and chapters`);
+  for (const c of f.chapters || []) {
+    const [code, ch] = c.ref.split(' ');
+    if (!bible[code]?.[+ch]) feelingProblems.push(`${f.slug}: ${c.ref} is not a chapter`);
+    if (!c.why) feelingProblems.push(`${f.slug}: ${c.ref} needs a "why" line`);
+  }
+}
+if (feelingProblems.length) {
+  console.error('Feelings finder problems:\n  ' + feelingProblems.join('\n  '));
+  process.exit(1);
+}
+
 if (checkOnly) {
   console.log('All quotes match the Bible text.');
   process.exit(0);
@@ -190,4 +208,5 @@ for (const b of index) {
 for (const [code, chs] of Object.entries(reflections)) {
   fs.writeFileSync(path.join(out, 'reflections', `${code}.json`), JSON.stringify(chs));
 }
+fs.writeFileSync(path.join(out, 'feelings.json'), JSON.stringify(feelings));
 console.log(`Built ${index.length} books, ${Object.values(reflections).reduce((n, r) => n + Object.keys(r).length, 0)} reflections.`);

@@ -32,6 +32,13 @@ Use the same section headings as the existing files. When you quote the Bible, p
 reference straight after the quote, like `"Blessed are the merciful" (verse 7)` or
 `"..." (John 3:16)`; `npm run check` then confirms every quote matches the Bible text.
 
+## Feelings finder
+
+`content/feelings.json` lists the feelings on the "How are you feeling today?" finder
+(`#feel` on the site). Each feeling has a few comforting sentences and chapters to read,
+written like `"MAT 6"`, each with one line on why it helps. `npm run check` confirms every
+chapter exists. Chapters that have a reflection are shown first.
+
 ## Build and run
 
 ```

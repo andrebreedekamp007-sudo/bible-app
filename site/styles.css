@@ -77,8 +77,13 @@ button { font: inherit; color: inherit; }
 }
 @media (max-width: 420px) { .crumb a:first-child:not(:only-child), .crumb a:first-child:not(:only-child) + span { display: none; } }
 .crumb a { color: var(--ink); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.icon-btn {
-  margin-left: auto; border: 1px solid var(--line); background: transparent; border-radius: 999px;
+.feel-btn {
+  margin-left: auto; display: inline-flex; align-items: center; height: 36px; padding: 0 14px;
+  border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+  font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.feel-btn:hover { filter: brightness(1.08); }
+.icon-btn { border: 1px solid var(--line); background: transparent; border-radius: 999px;
   min-width: 44px; height: 36px; padding: 0 12px; cursor: pointer; font-weight: 600;
   font-family: var(--font-text);
 }
@@ -275,3 +280,50 @@ h2.label {
   .sheet { animation: up 0.18s ease-out; }
   @keyframes up { from { transform: translateY(16px); opacity: 0.6; } }
 }
+
+/* ---------- Feelings finder ---------- */
+.feel-card {
+  margin-top: 22px; padding: 18px; border-radius: var(--radius);
+  background: var(--panel); border: 1px solid var(--line);
+}
+.feel-card h2 { font-family: var(--font-text); font-size: 1.3rem; line-height: 1.25; margin: 0 0 4px; }
+.feel-card p { margin: 0 0 14px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--paper);
+  color: var(--ink); font-weight: 600; text-decoration: none;
+}
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.chips.big { margin-top: 20px; }
+.chips.big .chip { min-height: 48px; padding: 8px 18px; font-size: 1.02rem; }
+.feel-intro { font-family: var(--font-text); font-size: calc(var(--text-size) * 1.02); line-height: 1.65; color: var(--ink); }
+.feel-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.feel-list a {
+  display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius);
+  color: var(--ink); text-decoration: none; background: var(--panel);
+}
+.feel-list a:hover { border-color: var(--accent); }
+.feel-list .ref { font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+.feel-list strong { font-family: var(--font-text); font-size: 1.15rem; line-height: 1.3; }
+.feel-list .why { font-family: var(--font-text); line-height: 1.55; }
+.feel-list .tag { color: var(--accent); font-weight: 700; font-size: 0.9rem; margin-top: 4px; }
+.feel-list .name { pointer-events: none; }
+.helpline {
+  margin: 20px 0 4px; padding: 16px 18px; border-radius: var(--radius);
+  border: 2px solid var(--gold); background: var(--panel);
+}
+.helpline strong { display: block; margin-bottom: 6px; }
+.helpline p { margin: 0; }
+.helpline a, .small-help a { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.small-help { margin-top: 28px; color: var(--muted); font-size: 0.92rem; }
+.feel-nudge {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px;
+  margin-top: 16px; padding: 14px 18px; border: 1px dashed var(--line); border-radius: var(--radius);
+  color: var(--ink); text-decoration: none;
+}
+.feel-nudge span { color: var(--muted); }
+.feel-nudge strong { color: var(--accent); }
+.feel-nudge:hover { border-color: var(--accent); }
+.back { display: inline-block; color: var(--accent); font-weight: 600; text-decoration: none; font-size: 0.95rem; }
+.back:hover { text-decoration: underline; }

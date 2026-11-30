@@ -1,0 +1,128 @@
+[
+  {
+    "slug": "anxious", "label": "Anxious or worried",
+    "intro": "Worry can keep your mind running all day and all night. Jesus knew this, and he spoke about it gently and plainly. These chapters invite you to hand your worries to God, one day at a time.",
+    "chapters": [
+      { "ref": "MAT 6", "why": "Jesus points to the birds and the flowers: your Father knows what you need, so you don’t have to carry tomorrow today." },
+      { "ref": "PSA 23", "why": "The LORD as a shepherd who leads, restores and stays with you, even in the darkest valley." },
+      { "ref": "PHP 4", "why": "Paul says to bring everything to God in prayer with thanks, and his peace will guard your heart and mind." }
+    ]
+  },
+  {
+    "slug": "afraid", "label": "Afraid",
+    "intro": "Fear is a normal human feeling, and the Bible is full of frightened people. Again and again, God’s answer is not “you shouldn’t feel this” but “I am with you.”",
+    "chapters": [
+      { "ref": "MAT 14", "why": "Jesus comes to his terrified disciples across a stormy lake, and reaches out to catch Peter when he starts to sink." },
+      { "ref": "PSA 46", "why": "God is our refuge and strength, a help in trouble, even if the earth gives way." },
+      { "ref": "JOS 1", "why": "Facing a huge task, Joshua is told again and again to be strong and courageous, because God will be with him." }
+    ]
+  },
+  {
+    "slug": "grieving", "label": "Grieving a loss",
+    "intro": "Grief is the price of love, and there is no quick way through it. Jesus himself wept at a friend’s grave. These chapters don’t rush you; they keep you company and hold out hope.",
+    "chapters": [
+      { "ref": "PSA 23", "why": "Even in the valley of the shadow of death, you are not walking alone." },
+      { "ref": "JHN 11", "why": "Jesus weeps with Mary and Martha at Lazarus’ tomb, and says, “I am the resurrection and the life.”" },
+      { "ref": "REV 21", "why": "A promise of a day when God will wipe away every tear, and death will be no more." }
+    ]
+  },
+  {
+    "slug": "lonely", "label": "Lonely",
+    "intro": "Loneliness can hurt deeply, even in a crowd. The Bible’s answer starts with a name: Immanuel, “God with us.” You are more known and more loved than you feel right now.",
+    "chapters": [
+      { "ref": "PSA 139", "why": "God knows you completely, and there is nowhere you can go where he is not with you." },
+      { "ref": "MAT 1", "why": "Jesus is given the name Immanuel, which means “God with us.”" },
+      { "ref": "MAT 28", "why": "Jesus’ last words in Matthew are a promise: he is with us always, to the end of the age." }
+    ]
+  },
+  {
+    "slug": "guilty", "label": "Guilty or ashamed",
+    "intro": "Guilt can be a gift when it leads us home, and a heavy chain when we carry it alone. Jesus came for people who know they have failed. You are not too far gone.",
+    "chapters": [
+      { "ref": "MAT 9", "why": "Jesus forgives a paralysed man and eats with tax collectors and sinners: he came for the sick, not the healthy." },
+      { "ref": "PSA 51", "why": "David’s honest prayer after his worst failure, asking God for a clean heart and a fresh start." },
+      { "ref": "LUK 15", "why": "A lost sheep, a lost coin and a lost son, and a father who runs to welcome him home." }
+    ]
+  },
+  {
+    "slug": "hurt", "label": "Hurt by someone",
+    "intro": "When someone hurts you, the pain is real and so is the anger. The Bible doesn’t pretend the wrong didn’t happen. It shows a slow, honest road towards forgiveness and healing.",
+    "chapters": [
+      { "ref": "MAT 18", "why": "Jesus teaches how to deal with someone who wrongs you, and why we forgive: because we have been forgiven so much." },
+      { "ref": "MAT 5", "why": "Jesus calls us to love our enemies and pray for those who persecute us, so that we become like our Father." },
+      { "ref": "GEN 50", "why": "Joseph, sold by his own brothers, tells them that what they meant for evil, God meant for good." }
+    ]
+  },
+  {
+    "slug": "tempted", "label": "Tempted",
+    "intro": "Being tempted is not the same as giving in. Jesus was tempted too, so he understands. These chapters show that you are not alone, and that there is a way through.",
+    "chapters": [
+      { "ref": "MAT 4", "why": "Jesus is tempted in the wilderness and answers each temptation with God’s word." },
+      { "ref": "1CO 10", "why": "God is faithful: he will not let you be tempted beyond what you can bear, and he will make a way out." },
+      { "ref": "JAS 1", "why": "Temptation doesn’t come from God, but every good gift does, and he gives wisdom to anyone who asks." }
+    ]
+  },
+  {
+    "slug": "doubting", "label": "Doubting",
+    "intro": "Many faithful people have had doubts, even those who walked with Jesus. Doubt is not the end of faith. Bring your honest questions to God; he is not afraid of them.",
+    "chapters": [
+      { "ref": "MAT 11", "why": "John the Baptist, alone in prison, sends to ask if Jesus really is the one. Jesus answers him gently, with evidence." },
+      { "ref": "JHN 20", "why": "Thomas says he won’t believe unless he sees, and the risen Jesus comes and meets him there." },
+      { "ref": "MAT 28", "why": "Even when they saw the risen Jesus, some doubted, and he still sent them out with a promise to be with them." }
+    ]
+  },
+  {
+    "slug": "tired", "label": "Tired or burnt out",
+    "intro": "Sometimes you have nothing left to give. God doesn’t start with a lecture; he offers rest. Take your time with these chapters.",
+    "chapters": [
+      { "ref": "MAT 11", "why": "Jesus invites everyone who is weary and burdened to come to him and find rest." },
+      { "ref": "ISA 40", "why": "Those who wait for the LORD will renew their strength; they will run and not be weary." },
+      { "ref": "1KI 19", "why": "Exhausted Elijah wants to give up. God gives him sleep and food first, then speaks to him in a still, small voice." }
+    ]
+  },
+  {
+    "slug": "sick", "label": "Sick or suffering",
+    "intro": "Illness and pain can make you feel forgotten. The Bible doesn’t promise that every illness will go away, but it does promise that God is near and that suffering will not have the last word.",
+    "chapters": [
+      { "ref": "MAT 8", "why": "Jesus is not afraid to touch a man with leprosy, someone everyone else kept away from." },
+      { "ref": "PSA 34", "why": "The LORD is close to the broken-hearted and saves those who are crushed in spirit." },
+      { "ref": "ROM 8", "why": "Our present suffering is real, but nothing in all creation can separate us from God’s love." }
+    ]
+  },
+  {
+    "slug": "money", "label": "Money worries",
+    "intro": "Bills, debt and an empty fridge are heavy to carry. The Bible takes daily needs seriously. These chapters won’t promise riches, but they do point to a God who cares about tomorrow’s bread.",
+    "chapters": [
+      { "ref": "MAT 6", "why": "Jesus teaches us to pray for daily bread, and says your Father knows what you need." },
+      { "ref": "PHP 4", "why": "Paul learned to be content with plenty and with little, through Christ who gave him strength." },
+      { "ref": "PSA 37", "why": "Don’t fret about those who seem to get ahead by doing wrong; trust in the LORD and do good." }
+    ]
+  },
+  {
+    "slug": "direction", "label": "Needing direction",
+    "intro": "Big decisions can be confusing, and sometimes the next step is hard to see. God doesn’t always show the whole road, but he promises to guide those who ask.",
+    "chapters": [
+      { "ref": "MAT 7", "why": "Ask, seek and knock, then build your life on Jesus’ words, like a house on rock." },
+      { "ref": "PRO 3", "why": "Trust in the LORD with all your heart, and he will make your paths straight." },
+      { "ref": "PSA 32", "why": "God promises to instruct you and teach you in the way you should go." }
+    ]
+  },
+  {
+    "slug": "thankful", "label": "Thankful and joyful",
+    "intro": "Joy is worth celebrating, and thankfulness helps it grow. Here are chapters to help you say thank you to the One every good thing comes from.",
+    "chapters": [
+      { "ref": "PSA 103", "why": "A song that counts God’s kindnesses: he forgives, redeems and crowns us with loving kindness." },
+      { "ref": "PSA 100", "why": "A short call to come before God with joy and thanksgiving." },
+      { "ref": "GEN 1", "why": "God makes the world, and looks at everything he has made and calls it very good." }
+    ]
+  },
+  {
+    "slug": "hopeless", "label": "Hopeless", "help": true,
+    "intro": "When everything feels dark, it can be hard even to pray. The Bible has words for those days, written by people who felt the same. You don’t have to pretend here, and you don’t have to carry this alone.",
+    "chapters": [
+      { "ref": "PSA 42", "why": "A writer who feels deeply low, but keeps telling God the truth and holding on to hope." },
+      { "ref": "LAM 3", "why": "In the middle of ruin and grief: God’s mercies are new every morning." },
+      { "ref": "ROM 8", "why": "Nothing, not even the deepest darkness, can separate you from the love of God in Christ." }
+    ]
+  }
+]
