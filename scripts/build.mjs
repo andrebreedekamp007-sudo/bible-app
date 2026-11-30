@@ -43,13 +43,22 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 // Straight quotes to typographic ones: an opening quote follows a space, a bracket or a dash.
 const smart = (s) =>
   s.replace(/(^|[\s(\[—-])"/g, '$1“').replace(/"/g, '”').replace(/(^|[\s(\[—-])'/g, '$1‘').replace(/'/g, '’');
-const inline = (s) =>
-  esc(smart(s))
+// [text](https://…) links open in a new tab. They are set aside first so the quote and
+// emphasis rules can't touch the URL.
+const inline = (s) => {
+  const links = [];
+  const held = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, text, url) => `\u0000${links.push([text, url]) - 1}\u0000`);
+  return esc(smart(held))
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>');
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/\u0000(\d+)\u0000/g, (m, i) => {
+      const [text, url] = links[i];
+      return `<a href="${esc(url).replace(/"/g, '&quot;')}" target="_blank" rel="noopener">${esc(smart(text))}</a>`;
+    });
+};
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-// Small Markdown subset: ## headings, paragraphs, > quotes, - lists, **bold**, *italic*.
+// Small Markdown subset: ## headings, paragraphs, > quotes, - lists, **bold**, *italic*, [links](url).
 // Each "## " heading starts a <section> whose class is the heading's slug, so the page can
 // style e.g. the real-life story and the prayer differently.
 function markdownToHtml(md) {
@@ -130,12 +139,21 @@ for (const code of fs.existsSync(refDir) ? fs.readdirSync(refDir) : []) {
     const keyText = meta.key_verse ? versesText(code, meta.key_verse) : null;
     if (meta.key_verse && !keyText) problems.push(`${code}/${f}: key_verse ${meta.key_verse} not found`);
     const words = body.split(/\s+/).length;
+    const html = markdownToHtml(body);
+    // Every reflection opens with a one-minute version and backs its real-life story with a source.
+    const summary = html.match(/<section class="r-in-one-minute"><h2>[^<]*<\/h2>([\s\S]*?)<\/section>/);
+    if (!summary) problems.push(`${code}/${f}: missing "## In one minute" section`);
+    const story = html.match(/<section class="r-a-real-life-story">([\s\S]*?)<\/section>/);
+    if (story && !/<a href=/.test(story[1])) problems.push(`${code}/${f}: real-life story has no source link`);
+    const words2 = html.match(/<section class="r-in-their-own-words">([\s\S]*?)<\/section>/);
+    if (words2 && !/<a href=/.test(words2[1])) problems.push(`${code}/${f}: testimony has no source link`);
     (reflections[code] ??= {})[chapter] = {
       title: meta.title,
       keyRef: meta.key_verse,
       keyText,
       minutes: Math.max(1, Math.round(words / 200)),
-      html: markdownToHtml(body),
+      summary: summary ? summary[1] : null,
+      html,
     };
   }
 }

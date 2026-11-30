@@ -173,12 +173,12 @@
       </div>
       <div class="text"><p>${text}</p></div>
       ${reflection
-        ? `<a class="after" href="#${book.code.toLowerCase()}-${ch}-reflection">
-             <small>Reflection · ${reflection.minutes} min read</small>
+        ? `<section class="after" aria-label="Reflection">
+             <small>Reflection in one minute</small>
              <strong>${esc(reflection.title)}</strong>
-             <span>What happened then, what it means now, and a true story.</span>
-             <span class="go">Read the reflection →</span>
-           </a>`
+             ${reflection.summary ? `<div class="mini">${markName(reflection.summary)}</div>` : ''}
+             <a class="go" href="#${book.code.toLowerCase()}-${ch}-reflection">Read the full reflection · ${reflection.minutes} min →</a>
+           </section>`
         : `<div class="after"><small>Reflection</small><span>A reflection on this chapter is coming soon.</span></div>`}
       ${pager(book, ch)}`;
   }
