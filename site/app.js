@@ -255,6 +255,7 @@
       <div class="chapter-head">
         <div class="chapter-num">${ch}</div>
         <div><div class="book">${esc(book.name)}</div><button type="button" class="trans" id="trans" aria-label="Bible version: ${esc(ver.name)}. Change">${esc(ver.name)} ▾</button></div>
+        <button type="button" class="bookmark" id="bookmark" aria-pressed="false">☆ Save</button>
       </div>
       <div class="text"><p>${text}</p></div>
       ${reflection
@@ -269,6 +270,7 @@
         : `<div class="after"><small>Reflection</small><span>A reflection on this chapter is coming soon.</span></div>`}
       ${feelNudge()}
       ${pager(book, ch)}`;
+    refreshMarks();
   }
 
   async function renderReflection(book, ch) {
@@ -324,16 +326,23 @@
       bar.setAttribute('role', 'toolbar');
       bar.setAttribute('aria-label', 'Chosen verses');
       bar.innerHTML = `<div class="wrap">
-          <span class="ref" id="vb-ref"></span>
+          <div class="top"><span class="ref" id="vb-ref"></span><button type="button" class="x" data-act="clear" aria-label="Clear chosen verses">✕</button></div>
+          <div class="swatches" role="group" aria-label="Highlight">
+            ${HL.map((c) => `<button type="button" class="sw" data-hl="${c.id}" style="--sw:${c.css}" aria-label="Highlight ${c.label}"></button>`).join('')}
+            <button type="button" class="sw none" data-hl="" aria-label="Remove highlight">⌀</button>
+          </div>
           <div class="actions">
             <button type="button" class="primary" data-act="share">Share picture</button>
+            <button type="button" data-act="note">Note</button>
             <button type="button" data-act="copy">Copy</button>
-            <button type="button" data-act="clear" aria-label="Clear chosen verses">✕</button>
           </div>
         </div>`;
       bar.addEventListener('click', (e) => {
+        const h = e.target.closest('button[data-hl]');
+        if (h) { setHighlight(h.dataset.hl); clearSelection(); return; }
         const b = e.target.closest('button[data-act]');
         if (!b) return;
+        if (b.dataset.act === 'note') editNote();
         if (b.dataset.act === 'clear') clearSelection();
         if (b.dataset.act === 'copy') copyVerses(b);
         if (b.dataset.act === 'share') sharePicture(b);
@@ -344,7 +353,7 @@
   }
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('.name, a, #versebar')) return;
+    if (e.target.closest('.name, a, button, #versebar')) return;
     const v = e.target.closest('.text .verse');
     if (!v || !current) return;
     const n = +v.id.slice(1);
@@ -362,6 +371,143 @@
     const text = `“${selectedText()}”\n${verseRef(selected)} (${current.ver.short})`;
     try { await navigator.clipboard.writeText(text); flash(button, 'Copied'); } catch { flash(button, 'Couldn’t copy'); }
   }
+
+  // ---------- bookmarks, highlights and notes (kept on this phone only) ----------
+  // marks: { "JHN.3.16": "yellow" }   notes: [{ id, code, ch, vs:[16,17], text, t }]   bookmarks: [{ code, ch, t }]
+  const HL = [
+    { id: 'yellow', label: 'yellow', css: '#f6d55c' },
+    { id: 'green', label: 'green', css: '#8fd19e' },
+    { id: 'blue', label: 'blue', css: '#8ec5f0' },
+    { id: 'pink', label: 'pink', css: '#f2a7c3' },
+  ];
+  const mkey = (code, ch, v) => `${code}.${ch}.${v}`;
+  const getMarks = () => store.get('marks', {});
+  const getNotes = () => store.get('notes', []);
+  const getBookmarks = () => store.get('bookmarks', []);
+
+  function setHighlight(color) {
+    const marks = getMarks();
+    for (const v of selected) {
+      const k = mkey(current.book.code, current.ch, v);
+      if (color) marks[k] = color; else delete marks[k];
+      const el = document.getElementById('v' + v);
+      if (el) el.dataset.hl = color || '';
+    }
+    store.set('marks', marks);
+  }
+
+  function noteRef(n) {
+    const b = bookBy(n.code);
+    const saved = current;
+    current = { book: b, ch: n.ch };
+    const r = verseRef(n.vs);
+    current = saved;
+    return r;
+  }
+
+  // Write or change a note. With no note given, it is a new note on the chosen verses.
+  function editNote(existing) {
+    const note = existing || { id: Date.now().toString(36), code: current.book.code, ch: current.ch, vs: [...selected].sort((a, b) => a - b), text: '' };
+    const sheet = openSheet(`
+      <h3>Note on ${esc(noteRef(note))}</h3>
+      <textarea id="note-text" rows="6" placeholder="What is God saying to you here?">${esc(note.text)}</textarea>
+      <div class="note-actions">
+        <button type="button" class="save" id="note-save">Save note</button>
+        ${existing ? '<button type="button" class="del" id="note-del">Delete note</button>' : ''}
+      </div>`);
+    const ta = sheet.querySelector('#note-text');
+    ta.focus();
+    sheet.querySelector('#note-save').addEventListener('click', () => {
+      const text = ta.value.trim();
+      const notes = getNotes().filter((n) => n.id !== note.id);
+      if (text) notes.unshift({ ...note, text, t: Date.now() });
+      store.set('notes', notes);
+      closeSheet(); clearSelection(); refreshMarks();
+    });
+    sheet.querySelector('#note-del')?.addEventListener('click', () => {
+      store.set('notes', getNotes().filter((n) => n.id !== note.id));
+      closeSheet(); refreshMarks();
+    });
+  }
+
+  // Show highlights and note markers on the chapter on screen.
+  function refreshMarks() {
+    if (location.hash.slice(1).toLowerCase() === 'saved') { renderSaved(); return; }
+    if (!current) return;
+    const marks = getMarks();
+    document.querySelectorAll('.text .verse').forEach((el) => { el.dataset.hl = marks[mkey(current.book.code, current.ch, el.id.slice(1))] || ''; });
+    document.querySelectorAll('.text .note-mark').forEach((el) => el.remove());
+    for (const n of getNotes().filter((x) => x.code === current.book.code && x.ch === current.ch)) {
+      const el = document.getElementById('v' + n.vs[n.vs.length - 1]);
+      if (!el) continue;
+      el.insertAdjacentHTML('afterend', `<button type="button" class="note-mark" data-note="${n.id}" aria-label="Your note on ${esc(noteRef(n))}">✎</button>`);
+    }
+    const bm = document.getElementById('bookmark');
+    if (bm) {
+      const on = getBookmarks().some((x) => x.code === current.book.code && x.ch === current.ch);
+      bm.setAttribute('aria-pressed', String(on));
+      bm.textContent = on ? '★ Saved' : '☆ Save';
+    }
+  }
+
+  function toggleBookmark() {
+    const list = getBookmarks();
+    const i = list.findIndex((x) => x.code === current.book.code && x.ch === current.ch);
+    if (i >= 0) list.splice(i, 1); else list.unshift({ code: current.book.code, ch: current.ch, t: Date.now() });
+    store.set('bookmarks', list);
+    refreshMarks();
+  }
+
+  document.addEventListener('click', (e) => {
+    const nm = e.target.closest('[data-note]');
+    if (nm) { const n = getNotes().find((x) => x.id === nm.dataset.note); if (n) editNote(n); return; }
+    if (e.target.closest('#bookmark')) toggleBookmark();
+  });
+
+  async function renderSaved() {
+    setCrumb('');
+    document.title = 'Saved · Every Chapter';
+    const tab = store.get('savedTab', 'bookmarks');
+    const when = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const chLink = (code, ch) => `#${code.toLowerCase()}-${ch}`;
+    let list = '';
+    if (tab === 'bookmarks') {
+      const bms = getBookmarks();
+      list = bms.length ? bms.map((x) => `<li><a href="${chLink(x.code, x.ch)}"><span class="ref">${esc(one(bookBy(x.code)))} ${x.ch}</span><span class="when">${when(x.t)}</span></a></li>`).join('')
+        : '<p class="empty">No saved chapters yet. Tap <strong>☆ Save</strong> at the top of a chapter to keep it here.</p>';
+    } else if (tab === 'highlights') {
+      const marks = getMarks();
+      const keys = Object.keys(marks);
+      // group by chapter so one fetch per book
+      const rows = await Promise.all(keys.map(async (k) => {
+        const [code, ch, v] = k.split('.');
+        const data = await getJSON(`data/${version().dir}/${code}.json`).catch(() => null);
+        const t = data?.chapters[+ch - 1]?.find(([n]) => n === +v)?.[1] || '';
+        return { code, ch: +ch, v: +v, color: marks[k], t, order: books.findIndex((b) => b.code === code) };
+      }));
+      rows.sort((a, b) => a.order - b.order || a.ch - b.ch || a.v - b.v);
+      list = rows.length ? rows.map((r) => `<li><a href="${chLink(r.code, r.ch)}"><span class="ref"><span class="swdot" data-hl="${r.color}"></span>${esc(one(bookBy(r.code)))} ${r.ch}:${r.v}</span><span class="txt">${markName(esc(r.t))}</span></a></li>`).join('')
+        : '<p class="empty">No highlights yet. Tap a verse in any chapter, then pick a colour.</p>';
+    } else {
+      const notes = getNotes();
+      list = notes.length ? notes.map((n) => `<li><a href="${chLink(n.code, n.ch)}"><span class="ref">${esc(noteRef(n))}</span><span class="txt">${esc(n.text)}</span><span class="when">${when(n.t)}</span></a></li>`).join('')
+        : '<p class="empty">No notes yet. Tap a verse in any chapter, then tap <strong>Note</strong>.</p>';
+    }
+    app.innerHTML = `
+      <div class="book-head">
+        <div class="eyebrow">Saved on this phone</div>
+        <h1>Your Bible</h1>
+        <p>Your saved chapters, highlights and notes stay on this device. Nobody else can see them.</p>
+      </div>
+      <div class="tabs" role="group" aria-label="Show">
+        ${[['bookmarks', 'Chapters'], ['highlights', 'Highlights'], ['notes', 'Notes']].map(([v, l]) => `<button type="button" data-saved="${v}" aria-pressed="${v === tab}">${l}</button>`).join('')}
+      </div>
+      <ul class="saved-list">${list}</ul>`;
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-saved]');
+    if (t) { store.set('savedTab', t.dataset.saved); renderSaved(); }
+  });
 
   // ---------- verse picture ----------
   // A square picture (good for WhatsApp, status and Instagram) drawn on a canvas.
@@ -468,6 +614,7 @@
     let m;
     try {
       if (h === 'feel') renderFeelings();
+      else if (h === 'saved') await renderSaved();
       else if ((m = h.match(/^feel-([a-z]+)$/)) && feelings.find((f) => f.slug === m[1])) await renderFeeling(feelings.find((f) => f.slug === m[1]));
       else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)-reflection$/)) && bookBy(m[1])) await renderReflection(bookBy(m[1]), +m[2]);
       else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)$/)) && bookBy(m[1])) {
