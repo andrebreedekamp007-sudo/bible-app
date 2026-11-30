@@ -1,0 +1,9 @@
+# Netlify settings: serve the site/ folder as-is (no build step needed).
+[build]
+  publish = "site"
+
+# Test site: ask search engines not to list it. Remove before the public launch.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
