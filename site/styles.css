@@ -1,0 +1,250 @@
+/* Layout: one calm reading column (about 65 characters), a sticky bar on top,
+   and the reflection set apart from the Bible text by a sage panel. */
+:root {
+  --paper: #f4f6f1;      /* page: cool sage-white, like morning light */
+  --panel: #e9ede5;      /* raised areas: reflection card, key verse */
+  --ink: #1b2420;        /* text */
+  --muted: #5b6761;      /* secondary text */
+  --line: #d5dcd3;       /* hairlines */
+  --accent: #2d5b4e;     /* olive-teal: links, buttons */
+  --accent-ink: #ffffff; /* text on accent */
+  --gold: #8f6415;       /* verse numbers and the LORD */
+  --story: #f9f3e6;      /* real-life story panel */
+
+  --font-text: "Literata", Georgia, "Times New Roman", serif;
+  --font-ui: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-size: 1.125rem;
+  --measure: 40rem;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #101513; --panel: #19211d; --ink: #e2e7e0; --muted: #9ba69f; --line: #2a3430;
+    --accent: #8cc4b1; --accent-ink: #0d1a15; --gold: #d8b062; --story: #1f1d16;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #101513; --panel: #19211d; --ink: #e2e7e0; --muted: #9ba69f; --line: #2a3430;
+  --accent: #8cc4b1; --accent-ink: #0d1a15; --gold: #d8b062; --story: #1f1d16;
+  color-scheme: dark;
+}
+:root[data-size="s"] { --text-size: 1rem; }
+:root[data-size="l"] { --text-size: 1.3rem; }
+:root[data-size="xl"] { --text-size: 1.5rem; }
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.5;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  z-index: 10; background: var(--paper);
+}
+a { color: var(--accent); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.wrap {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- Top bar ---------- */
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.bar .wrap { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.brand {
+  font-family: var(--font-text); font-weight: 700; font-size: 1.15rem;
+  color: var(--ink); text-decoration: none; letter-spacing: -0.01em; white-space: nowrap;
+}
+.brand span { color: var(--gold); font-style: italic; font-weight: 500; }
+.crumb {
+  display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1;
+  font-weight: 600; color: var(--muted);
+}
+.crumb a { color: var(--ink); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn {
+  margin-left: auto; border: 1px solid var(--line); background: transparent; border-radius: 999px;
+  min-width: 44px; height: 36px; padding: 0 12px; cursor: pointer; font-weight: 600;
+  font-family: var(--font-text);
+}
+.icon-btn:hover { border-color: var(--accent); }
+
+main { padding-block: 24px 72px; }
+.loading { color: var(--muted); padding-block: 40px; }
+
+/* ---------- Home ---------- */
+.intro h1 {
+  font-family: var(--font-text); font-weight: 700; font-size: clamp(1.8rem, 6vw, 2.4rem);
+  line-height: 1.15; letter-spacing: -0.02em; margin: 8px 0 12px; text-wrap: balance;
+}
+.intro p { color: var(--muted); margin: 0; max-width: 34rem; font-size: 1.05rem; }
+.continue {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 24px; padding: 16px 18px; border-radius: var(--radius);
+  background: var(--accent); color: var(--accent-ink); text-decoration: none;
+}
+.continue small { display: block; opacity: 0.8; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.continue strong { font-family: var(--font-text); font-size: 1.25rem; }
+.continue .arrow { font-size: 1.4rem; }
+
+h2.label {
+  font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted);
+  font-weight: 700; margin: 36px 0 12px;
+}
+.ready { display: grid; gap: 8px; }
+.ready a {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none;
+}
+.ready a:hover strong { color: var(--accent); }
+.ready strong { font-family: var(--font-text); font-size: 1.1rem; }
+.ready span { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.tabs button {
+  border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; cursor: pointer; font-weight: 600;
+  color: var(--muted);
+}
+.tabs button[aria-pressed="true"] { background: var(--panel); color: var(--ink); }
+.books {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 6px; margin-top: 14px;
+  padding: 0; list-style: none;
+}
+.books a {
+  display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  padding: 10px 12px; border-radius: 10px; color: var(--ink); text-decoration: none;
+  background: var(--panel); font-weight: 500;
+}
+.books a:hover { outline: 1px solid var(--accent); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); flex: none; }
+
+/* ---------- Book (chapter grid) ---------- */
+.book-head h1 { font-family: var(--font-text); font-size: 2rem; margin: 4px 0 4px; letter-spacing: -0.02em; }
+.book-head p { margin: 0; color: var(--muted); }
+.chapters {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr)); gap: 8px;
+  margin: 20px 0 0; padding: 0; list-style: none;
+}
+.chapters a {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1; max-width: 100%;
+  border-radius: 10px; background: var(--panel); color: var(--ink); text-decoration: none;
+  font-family: var(--font-text); font-weight: 600; font-size: 1.05rem; font-variant-numeric: tabular-nums;
+}
+.chapters a:hover { outline: 1px solid var(--accent); }
+.chapters .dot { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; }
+.legend { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.85rem; margin-top: 14px; }
+
+/* ---------- Chapter ---------- */
+.chapter-head { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 18px; }
+.chapter-num {
+  font-family: var(--font-text); font-weight: 700; font-size: 4.5rem; line-height: 0.85;
+  color: var(--accent); font-variant-numeric: lining-nums;
+}
+.chapter-head .book { font-family: var(--font-text); font-size: 1.4rem; font-weight: 600; }
+.chapter-head .trans { color: var(--muted); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.text {
+  font-family: var(--font-text); font-size: var(--text-size); line-height: 1.75;
+  hyphens: auto; overflow-wrap: break-word;
+}
+.text p { margin: 0 0 1em; }
+.verse sup {
+  font-family: var(--font-ui); font-size: 0.62em; font-weight: 700; color: var(--gold);
+  margin-right: 0.2em; vertical-align: 0.5em; line-height: 0; font-variant-numeric: tabular-nums;
+}
+.verse:target, .verse.hl { background: color-mix(in srgb, var(--gold) 18%, transparent); border-radius: 3px; }
+
+/* The LORD / GOD (YHWH) */
+.name {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font-variant: small-caps; text-transform: lowercase; font-family: inherit; font-size: 1.08em;
+  letter-spacing: 0.03em; color: inherit;
+  text-decoration: underline dotted var(--gold); text-decoration-thickness: 1.5px; text-underline-offset: 0.22em;
+}
+.name:hover { color: var(--gold); }
+
+.after {
+  margin-top: 32px; padding: 20px; border-radius: var(--radius); background: var(--panel);
+  display: grid; gap: 6px; text-decoration: none; color: var(--ink);
+}
+a.after:hover { outline: 1px solid var(--accent); }
+.after small { font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+.after strong { font-family: var(--font-text); font-size: 1.35rem; line-height: 1.25; }
+.after span { color: var(--muted); }
+.after .go { color: var(--accent); font-weight: 700; margin-top: 6px; }
+
+.pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; flex-wrap: wrap; }
+.pager a {
+  flex: 1 1 10rem; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+  text-decoration: none; color: var(--ink); font-weight: 600;
+}
+.pager a:hover { border-color: var(--accent); }
+.pager a small { display: block; color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+.pager .next { text-align: right; }
+
+/* ---------- Reflection ---------- */
+.eyebrow { font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+.reflection h1 {
+  font-family: var(--font-text); font-weight: 700; font-size: clamp(1.9rem, 6.5vw, 2.6rem);
+  line-height: 1.12; letter-spacing: -0.02em; margin: 6px 0 8px; text-wrap: balance;
+}
+.meta { color: var(--muted); font-size: 0.9rem; display: flex; gap: 14px; flex-wrap: wrap; }
+.meta a { font-weight: 600; text-decoration: none; }
+.key {
+  margin: 24px 0 8px; padding: 18px 20px; border-radius: var(--radius); background: var(--panel);
+  font-family: var(--font-text); font-size: calc(var(--text-size) * 1.05); line-height: 1.6; font-style: italic;
+}
+.key cite { display: block; margin-top: 8px; font-style: normal; font-family: var(--font-ui); font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+.body { font-family: var(--font-text); font-size: var(--text-size); line-height: 1.75; }
+.body h2 {
+  font-family: var(--font-ui); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--accent); margin: 36px 0 10px; font-weight: 700;
+}
+.body p { margin: 0 0 1em; }
+.body blockquote { margin: 0 0 1em; padding-left: 16px; border-left: 2px solid var(--gold); font-style: italic; }
+.body section.r-a-real-life-story {
+  background: var(--story); border-radius: var(--radius); padding: 4px 20px 8px; margin-top: 32px;
+  margin-inline: -4px;
+}
+.body section.r-a-real-life-story h2 { color: var(--gold); margin-top: 20px; }
+.body section.r-something-to-carry-with-you {
+  border-top: 1px solid var(--line); margin-top: 32px;
+}
+.body section.r-something-to-carry-with-you p:last-child em { display: block; margin-top: 4px; }
+
+/* ---------- Sheets: name note + settings ---------- */
+.scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.25); z-index: 20; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
+  background: var(--paper); border-top: 1px solid var(--line);
+  border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgb(0 0 0 / 0.15);
+  padding-block: 20px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.sheet .wrap { display: grid; gap: 12px; }
+.sheet h3 { margin: 0; font-family: var(--font-text); font-size: 1.3rem; }
+.sheet p { margin: 0; color: var(--ink); }
+.hebrew { font-size: 2rem; font-family: "Frank Ruhl Libre", "Times New Roman", serif; color: var(--gold); line-height: 1.2; }
+.sheet .close {
+  justify-self: start; border: 1px solid var(--line); background: var(--panel); border-radius: 999px;
+  padding: 8px 18px; font-weight: 600; cursor: pointer;
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.row > span { font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet { animation: up 0.18s ease-out; }
+  @keyframes up { from { transform: translateY(16px); opacity: 0.6; } }
+}
