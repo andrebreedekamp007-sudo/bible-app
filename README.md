@@ -1,4 +1,4 @@
-# The Word Today
+# Bible – Every Chapter
 
 The whole Bible, with a sermon-style reflection on each chapter: the story in short,
 what was happening then, what it means for us now, a true real-life story, a question

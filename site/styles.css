@@ -71,6 +71,12 @@ button { font: inherit; color: inherit; }
   color: var(--ink); text-decoration: none; letter-spacing: -0.01em; white-space: nowrap;
 }
 .brand span { color: var(--gold); font-style: italic; font-weight: 500; }
+.brand .b1 {
+  color: var(--accent); font-style: normal; font-family: var(--font-ui); font-weight: 700;
+  font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; margin-right: 2px;
+  vertical-align: 0.15em;
+}
+@media (max-width: 420px) { .brand .b1 { display: none; } }
 .crumb {
   display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1;
   font-weight: 600; color: var(--muted);

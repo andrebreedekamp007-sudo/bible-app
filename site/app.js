@@ -1,4 +1,4 @@
-// The Word Today: a small single-page Bible reader.
+// Bible – Every Chapter: a small single-page Bible reader.
 // Pages are chosen by the address's #hash:
 //   #home  #mat (book)  #mat-5 (chapter)  #mat-5-reflection
 //   #feel (feelings finder)  #feel-anxious (one feeling)
@@ -100,7 +100,7 @@
 
   function renderHome() {
     setCrumb('');
-    document.title = 'The Word Today';
+    document.title = 'Bible – Every Chapter';
     const last = store.get('last', null);
     const lastBook = last && bookBy(last.code);
     const cont = lastBook
@@ -110,6 +110,7 @@
     const withRefl = books.filter((b) => b.reflections.length);
     app.innerHTML = `
       <section class="intro">
+        <div class="eyebrow">Free · No ads</div>
         <h1>The whole Bible, with a reflection on every chapter.</h1>
         <p>Read a chapter, then see what happened back then and what it means for life today, told through true stories.</p>
       </section>
@@ -136,7 +137,7 @@
 
   function renderBook(book) {
     setCrumb(`<a href="#home">Books</a>`);
-    document.title = `${book.name} · The Word Today`;
+    document.title = `${book.name} · Every Chapter`;
     const has = new Set(book.reflections);
     app.innerHTML = `
       <div class="book-head">
@@ -168,7 +169,7 @@
 
   function renderFeelings() {
     setCrumb('');
-    document.title = 'How are you feeling? · The Word Today';
+    document.title = 'How are you feeling? · Every Chapter';
     app.innerHTML = `
       <div class="book-head">
         <div class="eyebrow">Feelings</div>
@@ -181,7 +182,7 @@
 
   async function renderFeeling(f) {
     setCrumb('');
-    document.title = `${f.label} · The Word Today`;
+    document.title = `${f.label} · Every Chapter`;
     const items = f.chapters.map((c) => {
       const [code, ch] = c.ref.split(' ');
       const book = bookBy(code);
@@ -223,7 +224,7 @@
 
   async function renderChapter(book, ch) {
     setCrumb(`<a href="#home">Books</a> <span aria-hidden="true">/</span> <a href="#${book.code.toLowerCase()}">${esc(book.name)}</a>`);
-    document.title = `${one(book)} ${ch} · The Word Today`;
+    document.title = `${one(book)} ${ch} · Every Chapter`;
     const data = await getJSON(`data/bible/${book.code}.json`);
     const verses = data.chapters[ch - 1] || [];
     store.set('last', { code: book.code, ch });
