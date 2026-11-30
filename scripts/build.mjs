@@ -27,6 +27,35 @@ refs.forEach((ref, i) => {
   ((bible[code] ??= {})[c] ??= []).push([v, text]);
 });
 
+// ---------- Other versions (reader can switch; reflections always quote the WEB) ----------
+// Berean Standard Bible (public domain since 30 April 2023): source/bsb.txt, lined up with vref.txt.
+// King James Version (public domain outside the UK's printing patent): source/kjv.json,
+// the 66 books in order, each a list of chapters of verse strings.
+const versions = { bsb: {}, kjv: {} };
+const bsbLines = fs.readFileSync(path.join(root, 'source/bsb.txt'), 'utf8').split('\n');
+refs.forEach((ref, i) => {
+  const text = (bsbLines[i] || '').trim();
+  if (!ref || !text) return;
+  const [code, cv] = ref.split(' ');
+  const [c, v] = cv.split(':').map(Number);
+  ((versions.bsb[code] ??= {})[c] ??= []).push([v, text]);
+});
+JSON.parse(fs.readFileSync(path.join(root, 'source/kjv.json'), 'utf8')).forEach((chs, i) => {
+  versions.kjv[BOOKS[i].code] = Object.fromEntries(chs.map((vs, c) => [c + 1, vs.map((t, v) => [v + 1, t.trim()])]));
+});
+// The KJV ends Malachi with a 4th chapter; the WEB numbers those verses 3:19-24. Follow the WEB.
+{
+  const mal = versions.kjv.MAL;
+  if (mal[4]) { mal[3].push(...mal[4].map(([v, t]) => [v + 18, t])); delete mal[4]; }
+}
+for (const [name, bible2] of Object.entries(versions)) {
+  for (const b of BOOKS) {
+    const want = Object.keys(bible[b.code] || {}).length;
+    const got = Object.keys(bible2[b.code] || {}).length;
+    if (want !== got) { console.error(`${name}: ${b.code} has ${got} chapters, expected ${want}`); process.exit(1); }
+  }
+}
+
 // ---------- Reflections ----------
 function parseFrontMatter(src) {
   const m = src.match(/^---\n([\s\S]*?)\n---\n/);
@@ -130,6 +159,7 @@ function checkQuotes(file, code, chapter, body) {
 
 const reflections = {}; // code -> { chapter: {...} }
 const problems = [];
+const storySources = new Map(); // story source URL -> first reflection that used it, so stories stay varied
 const refDir = path.join(root, 'content/reflections');
 for (const code of fs.existsSync(refDir) ? fs.readdirSync(refDir) : []) {
   for (const f of fs.readdirSync(path.join(refDir, code)).filter((f) => f.endsWith('.md')).sort()) {
@@ -146,6 +176,10 @@ for (const code of fs.existsSync(refDir) ? fs.readdirSync(refDir) : []) {
     if (!summary) problems.push(`${code}/${f}: missing "## In one minute" section`);
     const story = html.match(/<section class="r-a-real-life-story">([\s\S]*?)<\/section>/);
     if (story && !/<a href=/.test(story[1])) problems.push(`${code}/${f}: real-life story has no source link`);
+    for (const [, url] of story ? story[1].matchAll(/<a href="([^"]+)"/g) : []) {
+      if (storySources.has(url)) problems.push(`${code}/${f}: story source already used in ${storySources.get(url)}: ${url}`);
+      else storySources.set(url, `${code}/${f}`);
+    }
     const words2 = html.match(/<section class="r-in-their-own-words">([\s\S]*?)<\/section>/);
     if (words2 && !/<a href=/.test(words2[1])) problems.push(`${code}/${f}: testimony has no source link`);
     (reflections[code] ??= {})[chapter] = {
@@ -204,6 +238,13 @@ fs.writeFileSync(path.join(out, 'books.json'), JSON.stringify(index));
 for (const b of index) {
   const chapters = Object.keys(bible[b.code]).sort((x, y) => x - y).map((c) => bible[b.code][c]);
   fs.writeFileSync(path.join(out, 'bible', `${b.code}.json`), JSON.stringify({ code: b.code, name: b.name, chapters }));
+}
+for (const [name, bible2] of Object.entries(versions)) {
+  fs.mkdirSync(path.join(out, `bible-${name}`), { recursive: true });
+  for (const b of index) {
+    const chapters = Object.keys(bible2[b.code]).sort((x, y) => x - y).map((c) => bible2[b.code][c]);
+    fs.writeFileSync(path.join(out, `bible-${name}`, `${b.code}.json`), JSON.stringify({ code: b.code, name: b.name, chapters }));
+  }
 }
 for (const [code, chs] of Object.entries(reflections)) {
   fs.writeFileSync(path.join(out, 'reflections', `${code}.json`), JSON.stringify(chs));

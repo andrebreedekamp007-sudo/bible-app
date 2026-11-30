@@ -29,6 +29,15 @@
   const markName = (html) =>
     html.replace(/\b(LORD|GOD)(’s)?\b/g, (m, w, s) => `<button type="button" class="name" data-w="${w}">${w}${s || ''}</button>`);
 
+  // ---------- Bible versions ----------
+  // Reflections always quote the WEB; readers can read the chapter in another version.
+  const VERSIONS = [
+    { id: 'web', dir: 'bible', name: 'World English Bible', short: 'WEB' },
+    { id: 'bsb', dir: 'bible-bsb', name: 'Berean Standard Bible', short: 'BSB' },
+    { id: 'kjv', dir: 'bible-kjv', name: 'King James Version', short: 'KJV' },
+  ];
+  const version = () => VERSIONS.find((v) => v.id === store.get('version', 'web')) || VERSIONS[0];
+
   // ---------- settings ----------
   function applySettings() {
     const root = document.documentElement;
@@ -75,11 +84,18 @@
       `<button type="button" data-${name}="${v}" aria-pressed="${v === current}">${label}</button>`).join('');
     const sheet = openSheet(`
       <h3>Reading settings</h3>
+      <div class="row"><span>Bible version</span><div class="tabs" id="version-tabs">${opts('version', version().id, VERSIONS.map((v) => [v.id, v.short]))}</div></div>
+      <p class="version-name" id="version-name">${esc(version().name)}</p>
       <div class="row"><span>Text size</span><div class="tabs" id="size-tabs">${opts('size', size, [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']])}</div></div>
       <div class="row"><span>Theme</span><div class="tabs" id="theme-tabs">${opts('theme', theme, [['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']])}</div></div>`);
     sheet.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-size],button[data-theme]');
+      const b = e.target.closest('button[data-size],button[data-theme],button[data-version]');
       if (!b) return;
+      if (b.dataset.version) {
+        store.set('version', b.dataset.version);
+        sheet.querySelector('#version-name').textContent = version().name;
+        if (/^#[1-3]?[a-z]{2,3}-\d+$/i.test(location.hash)) { b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); route(true); return; }
+      }
       if (b.dataset.size) store.set('size', b.dataset.size);
       if (b.dataset.theme) store.set('theme', b.dataset.theme);
       b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -94,6 +110,7 @@
     if (t) { store.set('testament', t.dataset.testament); renderHome(); }
   });
   document.getElementById('settings').addEventListener('click', showSettings);
+  document.addEventListener('click', (e) => { if (e.target.closest('#trans')) showSettings(); });
 
   // ---------- pages ----------
   function setCrumb(html) { crumb.innerHTML = html; }
@@ -225,7 +242,8 @@
   async function renderChapter(book, ch) {
     setCrumb(`<a href="#home">Books</a> <span aria-hidden="true">/</span> <a href="#${book.code.toLowerCase()}">${esc(book.name)}</a>`);
     document.title = `${one(book)} ${ch} · Every Chapter`;
-    const data = await getJSON(`data/bible/${book.code}.json`);
+    const ver = version();
+    const data = await getJSON(`data/${ver.dir}/${book.code}.json`);
     const verses = data.chapters[ch - 1] || [];
     store.set('last', { code: book.code, ch });
     let reflection = null;
@@ -234,12 +252,13 @@
     app.innerHTML = `
       <div class="chapter-head">
         <div class="chapter-num">${ch}</div>
-        <div><div class="book">${esc(book.name)}</div><div class="trans">World English Bible</div></div>
+        <div><div class="book">${esc(book.name)}</div><button type="button" class="trans" id="trans" aria-label="Bible version: ${esc(ver.name)}. Change">${esc(ver.name)} ▾</button></div>
       </div>
       <div class="text"><p>${text}</p></div>
       ${reflection
         ? `<section class="after" aria-label="Reflection">
              <small>Reflection in one minute</small>
+             ${ver.id !== 'web' ? '<p class="ver-note">Bible quotes in the reflections are from the World English Bible.</p>' : ''}
              <strong>${esc(reflection.title)}</strong>
              ${reflection.summary ? `<div class="mini">${markName(reflection.summary)}</div>` : ''}
              ${reflection.testimony ? `<div class="testimony"><small>In their own words</small>${reflection.testimony}</div>` : ''}
@@ -269,8 +288,9 @@
   }
 
   // ---------- router ----------
-  async function route() {
-    closeSheet();
+  // keep: re-draw the page in place (e.g. after changing Bible version) without closing the sheet or scrolling.
+  async function route(keep = false) {
+    if (!keep) closeSheet();
     const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
     let m;
     try {
@@ -286,14 +306,14 @@
       app.innerHTML = `<p class="loading">This page couldn’t load. Check your connection and try again.</p>`;
       console.error(err);
     }
-    window.scrollTo(0, 0);
+    if (!keep) window.scrollTo(0, 0);
   }
 
   applySettings();
   Promise.all([getJSON('data/books.json'), getJSON('data/feelings.json').catch(() => [])]).then(([b, f]) => {
     books = b;
     feelings = f;
-    window.addEventListener('hashchange', route);
+    window.addEventListener('hashchange', () => route());
     route();
   }).catch(() => { app.innerHTML = '<p class="loading">The Bible text couldn’t load. Check your connection and try again.</p>'; });
 })();

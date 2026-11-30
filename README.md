@@ -11,6 +11,15 @@ static host and later wrapped as an Android app.
 
 World English Bible, British Edition (public domain), in `source/`:
 `webbe.txt` has one verse per line, lined up with the references in `vref.txt`.
+This is the default, and the version the reflections quote.
+
+Readers can switch the chapter text (in the "Aa" settings) to:
+
+- **Berean Standard Bible**, public domain since 30 April 2023 ([licence](https://berean.bible/licensing.htm)):
+  `bsb.txt`, lined up with `vref.txt` (from the BibleNLP eBible corpus).
+- **King James Version**, public domain outside the UK ([details](https://ebible.org/kjv/copr.htm)):
+  `kjv.json`, the 66 books in order, each a list of chapters of verses (from github.com/thiagobodruk/bible).
+  Malachi 4 is renumbered as 3:19-24 to match the WEB.
 Source: the eBible.org corpus (github.com/BibleNLP/ebible, `corpus/eng-engwebpb.txt`).
 
 "LORD" and "GOD" in capitals stand for God's Hebrew name, YHWH (Yahweh). The site shows
