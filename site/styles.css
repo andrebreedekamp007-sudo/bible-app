@@ -342,3 +342,27 @@ button.trans {
 button.trans:hover { color: var(--accent); }
 .version-name { margin: -6px 0 10px; color: var(--muted); font-size: 0.9rem; }
 .after .ver-note { margin: 0; color: var(--muted); font-size: 0.85rem; }
+
+/* ---------- Chosen verses + share picture ---------- */
+.text .verse { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.verse.sel { text-decoration: underline dotted var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.25em; background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 3px; }
+.versebar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
+  background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -6px 24px rgb(0 0 0 / 0.12);
+  padding-block: 10px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+.versebar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.versebar .ref { font-family: var(--font-text); font-weight: 600; }
+.versebar .actions { display: flex; gap: 6px; }
+.versebar button {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 999px;
+  padding: 8px 14px; min-height: 40px; font-weight: 600; cursor: pointer;
+}
+.versebar button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.versebar button:disabled { opacity: 0.6; }
+.pager { margin-bottom: 96px; }
+.verse-pic { width: 100%; max-width: 360px; border-radius: 12px; justify-self: center; }
+.save-pic {
+  justify-self: start; background: var(--accent); color: var(--accent-ink); text-decoration: none;
+  border-radius: 999px; padding: 8px 18px; font-weight: 600;
+}

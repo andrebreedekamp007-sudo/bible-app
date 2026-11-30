@@ -246,6 +246,8 @@
     const data = await getJSON(`data/${ver.dir}/${book.code}.json`);
     const verses = data.chapters[ch - 1] || [];
     store.set('last', { code: book.code, ch });
+    current = { book, ch, ver, verses };
+    clearSelection();
     let reflection = null;
     if (book.reflections.includes(ch)) reflection = (await getJSON(`data/reflections/${book.code}.json`))[ch];
     const text = verses.map(([v, t]) => `<span class="verse" id="v${v}"><sup>${v}</sup>${markName(esc(t))}</span>`).join(' ');
@@ -287,10 +289,181 @@
       ${pager(book, ch)}`;
   }
 
+  // ---------- choosing verses (tap a verse to share it) ----------
+  // Tap one or more verses on a chapter page; a bar appears at the bottom with what you can do with them.
+  let current = null;           // the chapter on screen: { book, ch, ver, verses }
+  const selected = new Set();   // verse numbers chosen
+
+  // "John 3:16", "John 3:16-18", "John 3:16, 18-19"
+  function verseRef(nums) {
+    const n = [...nums].sort((a, b) => a - b);
+    const parts = [];
+    for (let i = 0; i < n.length; i++) {
+      let j = i;
+      while (j + 1 < n.length && n[j + 1] === n[j] + 1) j++;
+      parts.push(i === j ? `${n[i]}` : `${n[i]}-${n[j]}`);
+      i = j;
+    }
+    return `${one(current.book)} ${current.ch}:${parts.join(', ')}`;
+  }
+  const selectedText = () => current.verses.filter(([v]) => selected.has(v)).map(([, t]) => t).join(' ');
+
+  function clearSelection() {
+    selected.clear();
+    document.querySelectorAll('.verse.sel').forEach((el) => el.classList.remove('sel'));
+    document.getElementById('versebar')?.remove();
+  }
+
+  function showVerseBar() {
+    if (!selected.size) { clearSelection(); return; }
+    let bar = document.getElementById('versebar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'versebar';
+      bar.className = 'versebar';
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', 'Chosen verses');
+      bar.innerHTML = `<div class="wrap">
+          <span class="ref" id="vb-ref"></span>
+          <div class="actions">
+            <button type="button" class="primary" data-act="share">Share picture</button>
+            <button type="button" data-act="copy">Copy</button>
+            <button type="button" data-act="clear" aria-label="Clear chosen verses">✕</button>
+          </div>
+        </div>`;
+      bar.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-act]');
+        if (!b) return;
+        if (b.dataset.act === 'clear') clearSelection();
+        if (b.dataset.act === 'copy') copyVerses(b);
+        if (b.dataset.act === 'share') sharePicture(b);
+      });
+      document.body.append(bar);
+    }
+    bar.querySelector('#vb-ref').textContent = verseRef(selected);
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.name, a, #versebar')) return;
+    const v = e.target.closest('.text .verse');
+    if (!v || !current) return;
+    const n = +v.id.slice(1);
+    if (selected.has(n)) { selected.delete(n); v.classList.remove('sel'); } else { selected.add(n); v.classList.add('sel'); }
+    showVerseBar();
+  });
+
+  function flash(button, label) {
+    const was = button.textContent;
+    button.textContent = label;
+    setTimeout(() => { button.textContent = was; }, 1600);
+  }
+
+  async function copyVerses(button) {
+    const text = `“${selectedText()}”\n${verseRef(selected)} (${current.ver.short})`;
+    try { await navigator.clipboard.writeText(text); flash(button, 'Copied'); } catch { flash(button, 'Couldn’t copy'); }
+  }
+
+  // ---------- verse picture ----------
+  // A square picture (good for WhatsApp, status and Instagram) drawn on a canvas.
+  function wrapLines(ctx, text, width) {
+    const words = text.split(/\s+/);
+    const lines = [];
+    let line = '';
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > width && line) { lines.push(line); line = w; } else line = test;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  async function drawVersePicture(text, ref) {
+    const S = 1080, pad = 110;
+    const c = document.createElement('canvas');
+    c.width = S; c.height = S;
+    const ctx = c.getContext('2d');
+    try { await Promise.all([document.fonts.load('500 60px Literata'), document.fonts.load('italic 500 40px Literata'), document.fonts.load('700 30px Figtree')]); } catch { /* use fallback fonts */ }
+
+    // Background: deep olive-teal with a soft light from the top.
+    const g = ctx.createLinearGradient(0, 0, S, S);
+    g.addColorStop(0, '#2d5b4e'); g.addColorStop(1, '#173329');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+    const glow = ctx.createRadialGradient(S * 0.5, -S * 0.1, 0, S * 0.5, -S * 0.1, S * 0.9);
+    glow.addColorStop(0, 'rgba(255,240,200,0.22)'); glow.addColorStop(1, 'rgba(255,240,200,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, S, S);
+
+    // Verse text: shrink until it fits.
+    const quote = `“${text}”`;
+    const maxH = S - pad * 2 - 170;
+    let size = 64, lines, lh;
+    for (; size >= 26; size -= 2) {
+      ctx.font = `500 ${size}px Literata, Georgia, serif`;
+      lh = size * 1.38;
+      lines = wrapLines(ctx, quote, S - pad * 2);
+      if (lines.length * lh <= maxH) break;
+    }
+    if (lines.length * lh > maxH) { // very long passage: cut it off with an ellipsis
+      const keep = Math.floor(maxH / lh);
+      lines = lines.slice(0, keep);
+      lines[keep - 1] = lines[keep - 1].replace(/[\s,;:.]*\S*$/, '') + '…”';
+    }
+    const blockH = lines.length * lh + 30 + 50;
+    let y = (S - blockH) / 2 - 20 + size;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    for (const l of lines) { ctx.fillText(l, S / 2, y); y += lh; }
+
+    // Reference
+    y += 30;
+    ctx.fillStyle = '#d8b062';
+    ctx.font = 'italic 500 40px Literata, Georgia, serif';
+    ctx.fillText(ref, S / 2, y);
+
+    // Footer
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.font = '700 26px Figtree, system-ui, sans-serif';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    ctx.fillText('BIBLE · EVERY CHAPTER', S / 2, S - 70);
+    return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+  }
+
+  async function sharePicture(button) {
+    const ref = `${verseRef(selected)} (${current.ver.short})`;
+    const text = selectedText();
+    button.disabled = true;
+    try {
+      const blob = await drawVersePicture(text, ref);
+      const name = ref.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.png';
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], text: ref }); } catch (err) { if (err.name !== 'AbortError') throw err; }
+      } else {
+        showPicture(blob, name); // computers and older phones: show it to save
+      }
+    } catch (err) {
+      console.error(err);
+      flash(button, 'Couldn’t share');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function showPicture(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const sheet = openSheet(`
+      <h3>Your verse picture</h3>
+      <img class="verse-pic" src="${url}" alt="Picture of ${esc(verseRef(selected))}">
+      <p class="small-help">Save it, then send it on WhatsApp or post it as your status.</p>
+      <a class="save-pic" href="${url}" download="${esc(name)}">Save picture</a>`);
+    sheet.querySelector('#sheet-close').addEventListener('click', () => URL.revokeObjectURL(url));
+  }
+
   // ---------- router ----------
   // keep: re-draw the page in place (e.g. after changing Bible version) without closing the sheet or scrolling.
   async function route(keep = false) {
     if (!keep) closeSheet();
+    if (!keep) { clearSelection(); current = null; }
     const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
     let m;
     try {
