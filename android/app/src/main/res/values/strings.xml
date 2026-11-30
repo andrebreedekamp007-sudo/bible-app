@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bible – Every Chapter</string>
+    <!-- The name under the icon on the home screen. Kept short so it isn't cut off. -->
+    <string name="launcher_name">Bible</string>
+</resources>
