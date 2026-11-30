@@ -448,7 +448,7 @@
     if (bm) {
       const on = getBookmarks().some((x) => x.code === current.book.code && x.ch === current.ch);
       bm.setAttribute('aria-pressed', String(on));
-      bm.textContent = on ? '★ Saved' : '☆ Save';
+      bm.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg> ${on ? 'Saved' : 'Save'}`;
     }
   }
 
@@ -476,7 +476,7 @@
     if (tab === 'bookmarks') {
       const bms = getBookmarks();
       list = bms.length ? bms.map((x) => `<li><a href="${chLink(x.code, x.ch)}"><span class="ref">${esc(one(bookBy(x.code)))} ${x.ch}</span><span class="when">${when(x.t)}</span></a></li>`).join('')
-        : '<p class="empty">No saved chapters yet. Tap <strong>☆ Save</strong> at the top of a chapter to keep it here.</p>';
+        : '<p class="empty">No saved chapters yet. Tap <strong>Save</strong> at the top of a chapter to keep it here.</p>';
     } else if (tab === 'highlights') {
       const marks = getMarks();
       const keys = Object.keys(marks);
@@ -771,6 +771,121 @@
     renderPlan(planBy(id));
   });
 
+  // ---------- search ----------
+  // Type a reference ("John 3:16", "1 cor 13") to go straight there, or words to find them in the Bible and the reflections.
+  // The first search loads the whole Bible (about 1.3 MB); after that it is saved for offline use.
+  const ALIASES = { jn: 'JHN', jhn: 'JHN', mk: 'MRK', mt: 'MAT', lk: 'LUK', ps: 'PSA', psa: 'PSA', pss: 'PSA', prov: 'PRO', song: 'SNG', sos: 'SNG', jas: 'JAS', phil: 'PHP', php: 'PHP', phm: 'PHM', jude: 'JUD', judg: 'JDG', ezek: 'EZK', rev: 'REV' };
+  const squash = (t) => t.toLowerCase().replace(/[\s.]/g, '');
+  function findBook(word) {
+    const w = squash(word);
+    if (!w) return null;
+    if (ALIASES[w]) return bookBy(ALIASES[w]);
+    return books.find((b) => squash(b.name) === w || squash(b.single || '') === w || b.code.toLowerCase() === w)
+      || (w.length >= 2 ? books.find((b) => squash(b.name).startsWith(w)) : null);
+  }
+  function parseRef(q) {
+    const m = q.trim().match(/^([1-3]?\s*[a-z][a-z .]*?)\s*(\d+)(?:\s*[:.v]\s*(\d+))?$/i);
+    if (!m) return null;
+    const book = findBook(m[1]);
+    if (!book) return null;
+    const ch = +m[2];
+    if (ch < 1 || ch > book.chapters) return null;
+    return { book, ch, v: m[3] ? +m[3] : null };
+  }
+  const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'");
+  const words = (q) => norm(q).split(/[^a-z0-9']+/).filter((w) => w.length > 1 || /\d/.test(w));
+  function markWords(html, ws) {
+    if (!ws.length) return html;
+    const re = new RegExp(`\\b(${ws.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+    return html.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, text) => tag || text.replace(re, '<mark>$1</mark>'));
+  }
+
+  let searchQ = '';
+  let searchScope = 'all';
+  let searchRun = 0;
+  function renderSearch() {
+    setCrumb('');
+    document.title = 'Search · Every Chapter';
+    app.innerHTML = `
+      <div class="book-head">
+        <div class="eyebrow">Search</div>
+        <form class="search-form" id="search-form" role="search">
+          <input type="search" id="search-q" placeholder="Words, or a verse like John 3:16" value="${esc(searchQ)}" autocomplete="off" enterkeyhint="search" aria-label="Search the Bible">
+          <button type="submit">Search</button>
+        </form>
+        <div class="tabs" role="group" aria-label="Where to search">
+          ${[['all', 'Whole Bible'], ['OT', 'Old'], ['NT', 'New']].map(([v, l]) => `<button type="button" data-scope="${v}" aria-pressed="${v === searchScope}">${l}</button>`).join('')}
+        </div>
+      </div>
+      <div id="search-results"></div>`;
+    const input = document.getElementById('search-q');
+    if (!searchQ) input.focus();
+    document.getElementById('search-form').addEventListener('submit', (e) => { e.preventDefault(); searchQ = input.value.trim(); input.blur(); runSearch(); });
+    if (searchQ) runSearch();
+  }
+
+  async function runSearch() {
+    const out = document.getElementById('search-results');
+    if (!out) return;
+    const run = ++searchRun;
+    const q = searchQ;
+    if (!q) { out.innerHTML = ''; return; }
+    let html = '';
+    const ref = parseRef(q);
+    if (ref) {
+      const href = `#${ref.book.code.toLowerCase()}-${ref.ch}${ref.v ? '-' + ref.v : ''}`;
+      html += `<a class="go-ref" href="${href}"><small>Go to</small><strong>${esc(one(ref.book))} ${ref.ch}${ref.v ? ':' + ref.v : ''}</strong></a>`;
+    }
+    const ws = words(q);
+    if (ref || !ws.length) { out.innerHTML = html; return; }
+    out.innerHTML = html + '<p class="loading">Searching…</p>';
+
+    const ver = version();
+    const inScope = books.filter((b) => searchScope === 'all' || b.testament === searchScope);
+    const LIMIT = 300;
+    const hits = [];
+    let total = 0;
+    const has = (t) => { const n = norm(t); return ws.every((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(n)); };
+    // Reflections first: they are few, and show what the chapter is about.
+    const reflHits = [];
+    for (const b of inScope.filter((x) => x.reflections.length)) {
+      const all = await getJSON(`data/reflections/${b.code}.json`).catch(() => ({}));
+      for (const [ch, r] of Object.entries(all)) {
+        // A reflection matches when its title has all the words, or its text has them as a phrase.
+        const plain = norm(r.html.replace(/<[^>]+>/g, ' ')).replace(/[^a-z0-9']+/g, ' ');
+        if (has(r.title) || ` ${plain} `.includes(` ${ws.join(' ')} `)) reflHits.push({ b, ch: +ch, r });
+      }
+    }
+    // Bible text, a few books at a time so the page stays responsive.
+    for (let i = 0; i < inScope.length; i += 6) {
+      const chunk = await Promise.all(inScope.slice(i, i + 6).map((b) => getJSON(`data/${ver.dir}/${b.code}.json`).then((d) => [b, d]).catch(() => [b, null])));
+      if (run !== searchRun) return; // a newer search started
+      for (const [b, d] of chunk) {
+        if (!d) continue;
+        d.chapters.forEach((vs, ci) => vs.forEach(([v, t]) => {
+          if (has(t)) { total++; if (hits.length < LIMIT) hits.push({ b, ch: ci + 1, v, t }); }
+        }));
+      }
+    }
+    if (run !== searchRun) return;
+    html += reflHits.length ? `<h2 class="label">Reflections (${reflHits.length})</h2><ul class="search-list">${reflHits.map(({ b, ch, r }) => `
+        <li><a href="#${b.code.toLowerCase()}-${ch}-reflection"><span class="ref">${esc(one(b))} ${ch}</span><span class="txt">${markWords(esc(r.title), ws)}</span></a></li>`).join('')}</ul>` : '';
+    html += `<h2 class="label">${total ? `${total.toLocaleString()} verse${total === 1 ? '' : 's'}` : 'No verses found'}${total > LIMIT ? ` · showing the first ${LIMIT}` : ''} <span class="ver">${esc(ver.short)}</span></h2>`;
+    html += hits.length ? `<ul class="search-list">${hits.map((h) => `
+        <li><a href="#${h.b.code.toLowerCase()}-${h.ch}-${h.v}"><span class="ref">${esc(one(h.b))} ${h.ch}:${h.v}</span><span class="txt">${markWords(markName(esc(h.t)), ws)}</span></a></li>`).join('')}</ul>`
+      : '<p class="empty">Try fewer words, or a different spelling.</p>';
+    out.innerHTML = html;
+  }
+  document.addEventListener('click', (e) => {
+    const sc = e.target.closest('[data-scope]');
+    if (!sc) return;
+    searchScope = sc.dataset.scope;
+    const input = document.getElementById('search-q');
+    if (input) searchQ = input.value.trim();
+    sc.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === sc)));
+    runSearch();
+  });
+
   // ---------- verse picture ----------
   // A square picture (good for WhatsApp, status and Instagram) drawn on a canvas.
   function wrapLines(ctx, text, width) {
@@ -878,6 +993,13 @@
       if (h === 'feel') renderFeelings();
       else if (h === 'saved') await renderSaved();
       else if (h === 'plans') renderPlans();
+      else if (h === 'search') renderSearch();
+      else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)-(\d+)$/)) && bookBy(m[1])) {
+        const b = bookBy(m[1]);
+        await renderChapter(b, Math.min(Math.max(1, +m[2]), b.chapters));
+        const el = document.getElementById('v' + m[3]);
+        if (el) { el.classList.add('hl'); requestAnimationFrame(() => el.scrollIntoView({ block: 'center' })); return; }
+      }
       else if ((m = h.match(/^plan-([a-z0-9]+)$/)) && planBy(m[1])) renderPlan(planBy(m[1]));
       else if ((m = h.match(/^feel-([a-z]+)$/)) && feelings.find((f) => f.slug === m[1])) await renderFeeling(feelings.find((f) => f.slug === m[1]));
       else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)-reflection$/)) && bookBy(m[1])) await renderReflection(bookBy(m[1]), +m[2]);
