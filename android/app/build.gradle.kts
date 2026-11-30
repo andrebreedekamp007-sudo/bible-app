@@ -14,8 +14,8 @@ android {
         minSdk = 21
         targetSdk = 36
         // Raise versionCode by 1 for every upload to Google Play.
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         manifestPlaceholders["hostName"] = twaHost
         manifestPlaceholders["launchUrl"] = "https://$twaHost/"

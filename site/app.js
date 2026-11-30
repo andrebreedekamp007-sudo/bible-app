@@ -87,7 +87,8 @@
       <div class="row"><span>Bible version</span><div class="tabs" id="version-tabs">${opts('version', version().id, VERSIONS.map((v) => [v.id, v.short]))}</div></div>
       <p class="version-name" id="version-name">${esc(version().name)}</p>
       <div class="row"><span>Text size</span><div class="tabs" id="size-tabs">${opts('size', size, [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']])}</div></div>
-      <div class="row"><span>Theme</span><div class="tabs" id="theme-tabs">${opts('theme', theme, [['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']])}</div></div>`);
+      <div class="row"><span>Theme</span><div class="tabs" id="theme-tabs">${opts('theme', theme, [['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']])}</div></div>
+      <div class="row"><span>Daily verse</span><a class="settings-link" href="#daily">${store.get('daily', {}).on ? `On, ${hourLabel(store.get('daily', {}).hour)}` : 'Off'} →</a></div>`);
     sheet.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-size],button[data-theme],button[data-version]');
       if (!b) return;
@@ -135,6 +136,7 @@
       <section>
         <a class="continue" href="${cont.href}"><div><small>${cont.label}</small><strong>${esc(cont.name)}</strong></div><span class="arrow" aria-hidden="true">→</span></a>
         ${plansCard()}
+        ${store.get('daily', {}).on ? '' : '<a class="plan-nudge" href="#daily"><span>Daily verse</span><strong>Get a verse on your phone each morning →</strong></a>'}
       </section>
       <h2 class="label">Reflections ready</h2>
       <div class="ready">${withRefl.map((b) => `
@@ -886,6 +888,91 @@
     runSearch();
   });
 
+  // ---------- daily verse notification ----------
+  // The phone signs up with our own Netlify function (/api/push); a scheduled function sends one verse a day
+  // at the hour the reader picked. Only the phone's push address and the hour are stored, nothing else.
+  const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const HOURS = [5, 6, 7, 8, 12, 17, 19, 21];
+  const hourLabel = (h) => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const utcHour = (h) => { const d = new Date(); d.setHours(h, 0, 0, 0); return d.getUTCHours(); };
+  const b64ToBytes = (b64) => {
+    const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+  };
+
+  async function dailyOn(hour) {
+    if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') {
+      throw new Error('Notifications are blocked for this site. Allow them in your phone’s settings, then try again.');
+    }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const r = await fetch('/api/push');
+      if (!r.ok) throw new Error('The daily verse isn’t switched on yet on the website. Please try again later.');
+      const { key } = await r.json();
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+    }
+    const r = await fetch('/api/push', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON(), hour: utcHour(hour) }) });
+    if (!r.ok) throw new Error('Couldn’t sign up just now. Check your connection and try again.');
+    store.set('daily', { on: true, hour });
+  }
+  async function dailyOff() {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      await fetch('/api/push', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+      await sub.unsubscribe().catch(() => {});
+    }
+    store.set('daily', { on: false, hour: store.get('daily', {}).hour || 6 });
+  }
+
+  function renderDaily(msg = '') {
+    setCrumb('');
+    document.title = 'Daily verse · Every Chapter';
+    const st = store.get('daily', { on: false, hour: 6 });
+    const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    app.innerHTML = `
+      <div class="book-head">
+        <div class="eyebrow">Daily verse</div>
+        <h1>A verse to start your day</h1>
+        <p>Get one short Bible verse on your phone each day, at the time you choose. Tap it to read the whole chapter.</p>
+      </div>
+      ${!pushOK ? `<p class="daily-note">${isApple && !standalone
+          ? 'On iPhone, first add this site to your Home Screen: tap the Share button, then <strong>Add to Home Screen</strong>. Open it from there and come back to this page.'
+          : 'This browser can’t show notifications. Try Chrome, or install the app.'}</p>`
+        : `<div class="daily-box">
+          <div class="row"><span>Daily verse</span>
+            <div class="tabs" id="daily-onoff"><button type="button" data-daily="on" aria-pressed="${st.on}">On</button><button type="button" data-daily="off" aria-pressed="${!st.on}">Off</button></div></div>
+          <div class="row"><span>Time</span>
+            <select id="daily-hour" aria-label="Time for the daily verse">${HOURS.map((h) => `<option value="${h}" ${h === st.hour ? 'selected' : ''}>${hourLabel(h)}</option>`).join('')}</select></div>
+          <p class="daily-msg" id="daily-msg" role="status">${esc(msg)}</p>
+        </div>`}
+      <p class="small-help">We only keep your phone’s notification address and the time you chose, to send the verse. No name, no email, no tracking. Turn it off here at any time.</p>`;
+  }
+
+  async function setDaily(on, hour) {
+    const msg = document.getElementById('daily-msg');
+    if (msg) msg.textContent = on ? 'Switching on…' : 'Switching off…';
+    try {
+      if (on) await dailyOn(hour); else await dailyOff();
+      renderDaily(on ? `Done. Your verse will come each day at ${hourLabel(hour)}.` : 'Daily verse is off.');
+    } catch (err) {
+      renderDaily(err.message || 'Something went wrong. Please try again.');
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const d = e.target.closest('[data-daily]');
+    if (!d) return;
+    const hour = +(document.getElementById('daily-hour')?.value || 6);
+    setDaily(d.dataset.daily === 'on', hour);
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.id !== 'daily-hour') return;
+    const hour = +e.target.value;
+    if (store.get('daily', {}).on) setDaily(true, hour); else store.set('daily', { on: false, hour });
+  });
+
   // ---------- verse picture ----------
   // A square picture (good for WhatsApp, status and Instagram) drawn on a canvas.
   function wrapLines(ctx, text, width) {
@@ -994,6 +1081,7 @@
       else if (h === 'saved') await renderSaved();
       else if (h === 'plans') renderPlans();
       else if (h === 'search') renderSearch();
+      else if (h === 'daily') renderDaily();
       else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)-(\d+)$/)) && bookBy(m[1])) {
         const b = bookBy(m[1]);
         await renderChapter(b, Math.min(Math.max(1, +m[2]), b.chapters));

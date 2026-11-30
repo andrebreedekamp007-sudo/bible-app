@@ -492,3 +492,10 @@ a.icon-btn.svg { padding: 0; min-width: 38px; }
 @media (max-width: 360px) { .crumb { display: none; } }
 @media (max-width: 340px) { .bar .wrap { gap: 4px; } .brand { font-size: 0.92rem; } .feel-btn { padding: 0 9px; font-size: 0.9rem; } .icon-btn, a.icon-btn.svg { min-width: 34px; padding: 0 6px; } }
 .chapter-head .bookmark svg { vertical-align: -2px; }
+
+/* ---------- Daily verse ---------- */
+.daily-box { display: grid; gap: 14px; margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.daily-box select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; }
+.daily-msg { margin: 0; color: var(--accent); font-weight: 600; min-height: 1.5em; }
+.daily-note { margin: 18px 0; padding: 14px 16px; border-radius: var(--radius); background: var(--story); }
+.settings-link { font-weight: 600; text-decoration: none; }
