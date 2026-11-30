@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same colours as the website (site/styles.css). -->
+    <color name="brand">#2D5B4E</color>
+    <color name="brand_dark">#101513</color>
+    <color name="paper">#F4F6F1</color>
+    <color name="paper_dark">#101513</color>
+</resources>
