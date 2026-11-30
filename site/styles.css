@@ -333,3 +333,12 @@ h2.label {
 .feel-nudge:hover { border-color: var(--accent); }
 .back { display: inline-block; color: var(--accent); font-weight: 600; text-decoration: none; font-size: 0.95rem; }
 .back:hover { text-decoration: underline; }
+
+/* ---------- Bible versions ---------- */
+button.trans {
+  border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--muted);
+  text-decoration: underline dotted; text-underline-offset: 0.2em;
+}
+button.trans:hover { color: var(--accent); }
+.version-name { margin: -6px 0 10px; color: var(--muted); font-size: 0.9rem; }
+.after .ver-note { margin: 0; color: var(--muted); font-size: 0.85rem; }
