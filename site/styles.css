@@ -183,6 +183,14 @@ h2.label {
 }
 .after .mini { font-family: var(--font-text); font-size: calc(var(--text-size) * 0.95); line-height: 1.65; }
 .after .mini p { margin: 4px 0 0; }
+/* A testimony on the chapter card, so readers meet it without opening the full reflection. */
+.after .testimony { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+.after .testimony blockquote {
+  margin: 0; padding-left: 14px; border-left: 3px solid var(--gold);
+  font-family: var(--font-text); font-style: italic; font-size: calc(var(--text-size) * 1.02); line-height: 1.6;
+}
+.after .testimony p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.after .testimony a { color: var(--accent); }
 .after small { font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
 .after > strong { font-family: var(--font-text); font-size: 1.35rem; line-height: 1.25; }
 .after span { color: var(--muted); }

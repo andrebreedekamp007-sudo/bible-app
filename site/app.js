@@ -177,6 +177,7 @@
              <small>Reflection in one minute</small>
              <strong>${esc(reflection.title)}</strong>
              ${reflection.summary ? `<div class="mini">${markName(reflection.summary)}</div>` : ''}
+             ${reflection.testimony ? `<div class="testimony"><small>In their own words</small>${reflection.testimony}</div>` : ''}
              <a class="go" href="#${book.code.toLowerCase()}-${ch}-reflection">Read the full reflection · ${reflection.minutes} min →</a>
            </section>`
         : `<div class="after"><small>Reflection</small><span>A reflection on this chapter is coming soon.</span></div>`}

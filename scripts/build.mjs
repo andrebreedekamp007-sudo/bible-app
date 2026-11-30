@@ -153,6 +153,7 @@ for (const code of fs.existsSync(refDir) ? fs.readdirSync(refDir) : []) {
       keyText,
       minutes: Math.max(1, Math.round(words / 200)),
       summary: summary ? summary[1] : null,
+      testimony: words2 ? words2[1].replace(/^<h2>[^<]*<\/h2>/, '') : null,
       html,
     };
   }
