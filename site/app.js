@@ -246,6 +246,8 @@
     const data = await getJSON(`data/${ver.dir}/${book.code}.json`);
     const verses = data.chapters[ch - 1] || [];
     store.set('last', { code: book.code, ch });
+    current = { book, ch, ver, verses };
+    clearSelection();
     let reflection = null;
     if (book.reflections.includes(ch)) reflection = (await getJSON(`data/reflections/${book.code}.json`))[ch];
     const text = verses.map(([v, t]) => `<span class="verse" id="v${v}"><sup>${v}</sup>${markName(esc(t))}</span>`).join(' ');
@@ -253,6 +255,7 @@
       <div class="chapter-head">
         <div class="chapter-num">${ch}</div>
         <div><div class="book">${esc(book.name)}</div><button type="button" class="trans" id="trans" aria-label="Bible version: ${esc(ver.name)}. Change">${esc(ver.name)} ▾</button></div>
+        <div class="head-actions">${listenBtn('listen-chapter')}<button type="button" class="bookmark" id="bookmark" aria-pressed="false">☆ Save</button></div>
       </div>
       <div class="text"><p>${text}</p></div>
       ${reflection
@@ -267,6 +270,7 @@
         : `<div class="after"><small>Reflection</small><span>A reflection on this chapter is coming soon.</span></div>`}
       ${feelNudge()}
       ${pager(book, ch)}`;
+    refreshMarks();
   }
 
   async function renderReflection(book, ch) {
@@ -279,7 +283,7 @@
       <article class="reflection">
         <div class="eyebrow">Reflection on ${esc(one(book))} ${ch}</div>
         <h1>${esc(r.title)}</h1>
-        <div class="meta"><span>${r.minutes} min read</span><a href="#${book.code.toLowerCase()}-${ch}">← Back to the chapter</a></div>
+        <div class="meta"><span>${r.minutes} min read</span>${listenBtn('listen-reflection')}<a href="#${book.code.toLowerCase()}-${ch}">← Back to the chapter</a></div>
         ${r.keyText ? `<blockquote class="key">${markName(esc(r.keyText))}<cite>${esc(one(book))} ${esc(r.keyRef)}</cite></blockquote>` : ''}
         <div class="body">${markName(r.html)}</div>
       </article>
@@ -287,14 +291,450 @@
       ${pager(book, ch)}`;
   }
 
+  // ---------- choosing verses (tap a verse to share it) ----------
+  // Tap one or more verses on a chapter page; a bar appears at the bottom with what you can do with them.
+  let current = null;           // the chapter on screen: { book, ch, ver, verses }
+  const selected = new Set();   // verse numbers chosen
+
+  // "John 3:16", "John 3:16-18", "John 3:16, 18-19"
+  function verseRef(nums) {
+    const n = [...nums].sort((a, b) => a - b);
+    const parts = [];
+    for (let i = 0; i < n.length; i++) {
+      let j = i;
+      while (j + 1 < n.length && n[j + 1] === n[j] + 1) j++;
+      parts.push(i === j ? `${n[i]}` : `${n[i]}-${n[j]}`);
+      i = j;
+    }
+    return `${one(current.book)} ${current.ch}:${parts.join(', ')}`;
+  }
+  const selectedText = () => current.verses.filter(([v]) => selected.has(v)).map(([, t]) => t).join(' ');
+
+  function clearSelection() {
+    selected.clear();
+    document.querySelectorAll('.verse.sel').forEach((el) => el.classList.remove('sel'));
+    document.getElementById('versebar')?.remove();
+  }
+
+  function showVerseBar() {
+    if (!selected.size) { clearSelection(); return; }
+    let bar = document.getElementById('versebar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'versebar';
+      bar.className = 'versebar';
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', 'Chosen verses');
+      bar.innerHTML = `<div class="wrap">
+          <div class="top"><span class="ref" id="vb-ref"></span><button type="button" class="x" data-act="clear" aria-label="Clear chosen verses">✕</button></div>
+          <div class="swatches" role="group" aria-label="Highlight">
+            ${HL.map((c) => `<button type="button" class="sw" data-hl="${c.id}" style="--sw:${c.css}" aria-label="Highlight ${c.label}"></button>`).join('')}
+            <button type="button" class="sw none" data-hl="" aria-label="Remove highlight">⌀</button>
+          </div>
+          <div class="actions">
+            <button type="button" class="primary" data-act="share">Share picture</button>
+            <button type="button" data-act="note">Note</button>
+            <button type="button" data-act="copy">Copy</button>
+          </div>
+        </div>`;
+      bar.addEventListener('click', (e) => {
+        const h = e.target.closest('button[data-hl]');
+        if (h) { setHighlight(h.dataset.hl); clearSelection(); return; }
+        const b = e.target.closest('button[data-act]');
+        if (!b) return;
+        if (b.dataset.act === 'note') editNote();
+        if (b.dataset.act === 'clear') clearSelection();
+        if (b.dataset.act === 'copy') copyVerses(b);
+        if (b.dataset.act === 'share') sharePicture(b);
+      });
+      document.body.append(bar);
+    }
+    bar.querySelector('#vb-ref').textContent = verseRef(selected);
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.name, a, button, #versebar')) return;
+    const v = e.target.closest('.text .verse');
+    if (!v || !current || listen) return;
+    const n = +v.id.slice(1);
+    if (selected.has(n)) { selected.delete(n); v.classList.remove('sel'); } else { selected.add(n); v.classList.add('sel'); }
+    showVerseBar();
+  });
+
+  function flash(button, label) {
+    const was = button.textContent;
+    button.textContent = label;
+    setTimeout(() => { button.textContent = was; }, 1600);
+  }
+
+  async function copyVerses(button) {
+    const text = `“${selectedText()}”\n${verseRef(selected)} (${current.ver.short})`;
+    try { await navigator.clipboard.writeText(text); flash(button, 'Copied'); } catch { flash(button, 'Couldn’t copy'); }
+  }
+
+  // ---------- bookmarks, highlights and notes (kept on this phone only) ----------
+  // marks: { "JHN.3.16": "yellow" }   notes: [{ id, code, ch, vs:[16,17], text, t }]   bookmarks: [{ code, ch, t }]
+  const HL = [
+    { id: 'yellow', label: 'yellow', css: '#f6d55c' },
+    { id: 'green', label: 'green', css: '#8fd19e' },
+    { id: 'blue', label: 'blue', css: '#8ec5f0' },
+    { id: 'pink', label: 'pink', css: '#f2a7c3' },
+  ];
+  const mkey = (code, ch, v) => `${code}.${ch}.${v}`;
+  const getMarks = () => store.get('marks', {});
+  const getNotes = () => store.get('notes', []);
+  const getBookmarks = () => store.get('bookmarks', []);
+
+  function setHighlight(color) {
+    const marks = getMarks();
+    for (const v of selected) {
+      const k = mkey(current.book.code, current.ch, v);
+      if (color) marks[k] = color; else delete marks[k];
+      const el = document.getElementById('v' + v);
+      if (el) el.dataset.hl = color || '';
+    }
+    store.set('marks', marks);
+  }
+
+  function noteRef(n) {
+    const b = bookBy(n.code);
+    const saved = current;
+    current = { book: b, ch: n.ch };
+    const r = verseRef(n.vs);
+    current = saved;
+    return r;
+  }
+
+  // Write or change a note. With no note given, it is a new note on the chosen verses.
+  function editNote(existing) {
+    const note = existing || { id: Date.now().toString(36), code: current.book.code, ch: current.ch, vs: [...selected].sort((a, b) => a - b), text: '' };
+    const sheet = openSheet(`
+      <h3>Note on ${esc(noteRef(note))}</h3>
+      <textarea id="note-text" rows="6" placeholder="What is God saying to you here?">${esc(note.text)}</textarea>
+      <div class="note-actions">
+        <button type="button" class="save" id="note-save">Save note</button>
+        ${existing ? '<button type="button" class="del" id="note-del">Delete note</button>' : ''}
+      </div>`);
+    const ta = sheet.querySelector('#note-text');
+    ta.focus();
+    sheet.querySelector('#note-save').addEventListener('click', () => {
+      const text = ta.value.trim();
+      const notes = getNotes().filter((n) => n.id !== note.id);
+      if (text) notes.unshift({ ...note, text, t: Date.now() });
+      store.set('notes', notes);
+      closeSheet(); clearSelection(); refreshMarks();
+    });
+    sheet.querySelector('#note-del')?.addEventListener('click', () => {
+      store.set('notes', getNotes().filter((n) => n.id !== note.id));
+      closeSheet(); refreshMarks();
+    });
+  }
+
+  // Show highlights and note markers on the chapter on screen.
+  function refreshMarks() {
+    if (location.hash.slice(1).toLowerCase() === 'saved') { renderSaved(); return; }
+    if (!current) return;
+    const marks = getMarks();
+    document.querySelectorAll('.text .verse').forEach((el) => { el.dataset.hl = marks[mkey(current.book.code, current.ch, el.id.slice(1))] || ''; });
+    document.querySelectorAll('.text .note-mark').forEach((el) => el.remove());
+    for (const n of getNotes().filter((x) => x.code === current.book.code && x.ch === current.ch)) {
+      const el = document.getElementById('v' + n.vs[n.vs.length - 1]);
+      if (!el) continue;
+      el.insertAdjacentHTML('afterend', `<button type="button" class="note-mark" data-note="${n.id}" aria-label="Your note on ${esc(noteRef(n))}">✎</button>`);
+    }
+    const bm = document.getElementById('bookmark');
+    if (bm) {
+      const on = getBookmarks().some((x) => x.code === current.book.code && x.ch === current.ch);
+      bm.setAttribute('aria-pressed', String(on));
+      bm.textContent = on ? '★ Saved' : '☆ Save';
+    }
+  }
+
+  function toggleBookmark() {
+    const list = getBookmarks();
+    const i = list.findIndex((x) => x.code === current.book.code && x.ch === current.ch);
+    if (i >= 0) list.splice(i, 1); else list.unshift({ code: current.book.code, ch: current.ch, t: Date.now() });
+    store.set('bookmarks', list);
+    refreshMarks();
+  }
+
+  document.addEventListener('click', (e) => {
+    const nm = e.target.closest('[data-note]');
+    if (nm) { const n = getNotes().find((x) => x.id === nm.dataset.note); if (n) editNote(n); return; }
+    if (e.target.closest('#bookmark')) toggleBookmark();
+  });
+
+  async function renderSaved() {
+    setCrumb('');
+    document.title = 'Saved · Every Chapter';
+    const tab = store.get('savedTab', 'bookmarks');
+    const when = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const chLink = (code, ch) => `#${code.toLowerCase()}-${ch}`;
+    let list = '';
+    if (tab === 'bookmarks') {
+      const bms = getBookmarks();
+      list = bms.length ? bms.map((x) => `<li><a href="${chLink(x.code, x.ch)}"><span class="ref">${esc(one(bookBy(x.code)))} ${x.ch}</span><span class="when">${when(x.t)}</span></a></li>`).join('')
+        : '<p class="empty">No saved chapters yet. Tap <strong>☆ Save</strong> at the top of a chapter to keep it here.</p>';
+    } else if (tab === 'highlights') {
+      const marks = getMarks();
+      const keys = Object.keys(marks);
+      // group by chapter so one fetch per book
+      const rows = await Promise.all(keys.map(async (k) => {
+        const [code, ch, v] = k.split('.');
+        const data = await getJSON(`data/${version().dir}/${code}.json`).catch(() => null);
+        const t = data?.chapters[+ch - 1]?.find(([n]) => n === +v)?.[1] || '';
+        return { code, ch: +ch, v: +v, color: marks[k], t, order: books.findIndex((b) => b.code === code) };
+      }));
+      rows.sort((a, b) => a.order - b.order || a.ch - b.ch || a.v - b.v);
+      list = rows.length ? rows.map((r) => `<li><a href="${chLink(r.code, r.ch)}"><span class="ref"><span class="swdot" data-hl="${r.color}"></span>${esc(one(bookBy(r.code)))} ${r.ch}:${r.v}</span><span class="txt">${markName(esc(r.t))}</span></a></li>`).join('')
+        : '<p class="empty">No highlights yet. Tap a verse in any chapter, then pick a colour.</p>';
+    } else {
+      const notes = getNotes();
+      list = notes.length ? notes.map((n) => `<li><a href="${chLink(n.code, n.ch)}"><span class="ref">${esc(noteRef(n))}</span><span class="txt">${esc(n.text)}</span><span class="when">${when(n.t)}</span></a></li>`).join('')
+        : '<p class="empty">No notes yet. Tap a verse in any chapter, then tap <strong>Note</strong>.</p>';
+    }
+    app.innerHTML = `
+      <div class="book-head">
+        <div class="eyebrow">Saved on this phone</div>
+        <h1>Your Bible</h1>
+        <p>Your saved chapters, highlights and notes stay on this device. Nobody else can see them.</p>
+      </div>
+      <div class="tabs" role="group" aria-label="Show">
+        ${[['bookmarks', 'Chapters'], ['highlights', 'Highlights'], ['notes', 'Notes']].map(([v, l]) => `<button type="button" data-saved="${v}" aria-pressed="${v === tab}">${l}</button>`).join('')}
+      </div>
+      <ul class="saved-list">${list}</ul>`;
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-saved]');
+    if (t) { store.set('savedTab', t.dataset.saved); renderSaved(); }
+  });
+
+  // ---------- listen (read aloud with the phone's own voice, free and offline) ----------
+  // Reads one verse (or paragraph) at a time so long chapters don't get cut off, and marks the part being read.
+  const speech = 'speechSynthesis' in window ? window.speechSynthesis : null;
+  let listen = null; // { parts: [{ el, text }], i, paused, title }
+  const RATES = [0.85, 1, 1.2];
+
+  function pickVoice() {
+    const voices = speech.getVoices().filter((v) => /^en/i.test(v.lang));
+    const pref = ['en-ZA', 'en-GB', 'en-AU', 'en-IE', 'en-US'];
+    for (const lang of pref) {
+      const v = voices.find((x) => x.lang.replace('_', '-') === lang && x.localService) || voices.find((x) => x.lang.replace('_', '-') === lang);
+      if (v) return v;
+    }
+    return voices[0] || null;
+  }
+  // Say "Lord", not "L-O-R-D".
+  const forSpeech = (t) => t.replace(/\bLORD\b/g, 'Lord').replace(/\bGOD\b/g, 'God');
+
+  function startListening(parts, title) {
+    if (!speech || !parts.length) return;
+    clearSelection();
+    stopListening();
+    listen = { parts, i: 0, paused: false, title };
+    showPlayer();
+    speakNext();
+  }
+  function speakNext() {
+    if (!listen) return;
+    document.querySelectorAll('.reading').forEach((el) => el.classList.remove('reading'));
+    if (listen.i >= listen.parts.length) { stopListening(); return; }
+    const part = listen.parts[listen.i];
+    part.el.classList.add('reading');
+    const r = part.el.getBoundingClientRect();
+    if (r.top < 70 || r.bottom > innerHeight - 120) part.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const u = new SpeechSynthesisUtterance(forSpeech(part.text));
+    const v = pickVoice();
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
+    u.rate = store.get('rate', 1);
+    const mine = listen;
+    u.onend = () => { if (listen === mine && !listen.paused) { listen.i++; speakNext(); } };
+    u.onerror = (e) => { if (listen === mine && e.error !== 'interrupted' && e.error !== 'canceled') { listen.i++; speakNext(); } };
+    speech.speak(u);
+    updatePlayer();
+  }
+  function stopListening() {
+    listen = null;
+    if (speech) speech.cancel();
+    document.querySelectorAll('.reading').forEach((el) => el.classList.remove('reading'));
+    document.getElementById('player')?.remove();
+  }
+  function togglePause() {
+    if (!listen) return;
+    // pause()/resume() is unreliable on Android, so pausing stops and resuming restarts the current verse.
+    listen.paused = !listen.paused;
+    if (listen.paused) speech.cancel(); else speakNext();
+    updatePlayer();
+  }
+  function showPlayer() {
+    let bar = document.getElementById('player');
+    if (bar) return;
+    bar = document.createElement('div');
+    bar.id = 'player';
+    bar.className = 'versebar player';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Listening');
+    bar.innerHTML = `<div class="wrap">
+        <div class="top"><span class="ref"><small>Listening</small> <span id="pl-title"></span></span>
+          <div class="actions">
+            <button type="button" data-pl="back" aria-label="Previous verse">⏮</button>
+            <button type="button" class="primary" data-pl="pause" id="pl-pause">Pause</button>
+            <button type="button" data-pl="next" aria-label="Next verse">⏭</button>
+            <button type="button" data-pl="rate" id="pl-rate" aria-label="Reading speed"></button>
+            <button type="button" class="x" data-pl="stop" aria-label="Stop listening">✕</button>
+          </div>
+        </div>
+      </div>`;
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-pl]');
+      if (!b || !listen) return;
+      const a = b.dataset.pl;
+      if (a === 'stop') stopListening();
+      if (a === 'pause') togglePause();
+      if (a === 'back' || a === 'next') {
+        listen.i = Math.max(0, Math.min(listen.parts.length - 1, listen.i + (a === 'next' ? 1 : -1)));
+        listen.paused = false; speech.cancel(); speakNext();
+      }
+      if (a === 'rate') {
+        const r = RATES[(RATES.indexOf(store.get('rate', 1)) + 1) % RATES.length];
+        store.set('rate', r);
+        updatePlayer();
+        if (!listen.paused) { speech.cancel(); speakNext(); }
+      }
+    });
+    document.body.append(bar);
+  }
+  function updatePlayer() {
+    const bar = document.getElementById('player');
+    if (!bar || !listen) return;
+    const part = listen.parts[listen.i];
+    bar.querySelector('#pl-title').textContent = part?.label || listen.title;
+    bar.querySelector('#pl-pause').textContent = listen.paused ? 'Play' : 'Pause';
+    const r = store.get('rate', 1);
+    bar.querySelector('#pl-rate').textContent = r === 1 ? '1×' : r < 1 ? 'Slow' : 'Fast';
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#listen-chapter') && current) {
+      const fromVerse = selected.size ? Math.min(...selected) : 1;
+      const parts = current.verses.filter(([v]) => v >= fromVerse).map(([v, t]) => ({ el: document.getElementById('v' + v), text: t, label: `${one(current.book)} ${current.ch}:${v}` }));
+      startListening(parts, `${one(current.book)} ${current.ch}`);
+    }
+    if (e.target.closest('#listen-reflection')) {
+      const els = [...document.querySelectorAll('.reflection h1, .reflection .key, .reflection .body :is(h2, h3, p, li)')];
+      const say = (el) => { const c = el.querySelector('cite'); const t = el.textContent.trim(); return c ? t.replace(c.textContent, ` ${c.textContent}`) : t; };
+      startListening(els.map((el) => ({ el, text: say(el) })).filter((x) => x.text), document.title.split(' · ')[0]);
+    }
+  });
+  window.addEventListener('pagehide', () => stopListening());
+  const listenBtn = (id) => (speech ? `<button type="button" class="listen" id="${id}">▶ Listen</button>` : '');
+
+  // ---------- verse picture ----------
+  // A square picture (good for WhatsApp, status and Instagram) drawn on a canvas.
+  function wrapLines(ctx, text, width) {
+    const words = text.split(/\s+/);
+    const lines = [];
+    let line = '';
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > width && line) { lines.push(line); line = w; } else line = test;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  async function drawVersePicture(text, ref) {
+    const S = 1080, pad = 110;
+    const c = document.createElement('canvas');
+    c.width = S; c.height = S;
+    const ctx = c.getContext('2d');
+    try { await Promise.all([document.fonts.load('500 60px Literata'), document.fonts.load('italic 500 40px Literata'), document.fonts.load('700 30px Figtree')]); } catch { /* use fallback fonts */ }
+
+    // Background: deep olive-teal with a soft light from the top.
+    const g = ctx.createLinearGradient(0, 0, S, S);
+    g.addColorStop(0, '#2d5b4e'); g.addColorStop(1, '#173329');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+    const glow = ctx.createRadialGradient(S * 0.5, -S * 0.1, 0, S * 0.5, -S * 0.1, S * 0.9);
+    glow.addColorStop(0, 'rgba(255,240,200,0.22)'); glow.addColorStop(1, 'rgba(255,240,200,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, S, S);
+
+    // Verse text: shrink until it fits.
+    const quote = `“${text}”`;
+    const maxH = S - pad * 2 - 170;
+    let size = 64, lines, lh;
+    for (; size >= 26; size -= 2) {
+      ctx.font = `500 ${size}px Literata, Georgia, serif`;
+      lh = size * 1.38;
+      lines = wrapLines(ctx, quote, S - pad * 2);
+      if (lines.length * lh <= maxH) break;
+    }
+    if (lines.length * lh > maxH) { // very long passage: cut it off with an ellipsis
+      const keep = Math.floor(maxH / lh);
+      lines = lines.slice(0, keep);
+      lines[keep - 1] = lines[keep - 1].replace(/[\s,;:.]*\S*$/, '') + '…”';
+    }
+    const blockH = lines.length * lh + 30 + 50;
+    let y = (S - blockH) / 2 - 20 + size;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    for (const l of lines) { ctx.fillText(l, S / 2, y); y += lh; }
+
+    // Reference
+    y += 30;
+    ctx.fillStyle = '#d8b062';
+    ctx.font = 'italic 500 40px Literata, Georgia, serif';
+    ctx.fillText(ref, S / 2, y);
+
+    // Footer
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.font = '700 26px Figtree, system-ui, sans-serif';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    ctx.fillText('BIBLE · EVERY CHAPTER', S / 2, S - 70);
+    return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+  }
+
+  async function sharePicture(button) {
+    const ref = `${verseRef(selected)} (${current.ver.short})`;
+    const text = selectedText();
+    button.disabled = true;
+    try {
+      const blob = await drawVersePicture(text, ref);
+      const name = ref.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.png';
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], text: ref }); } catch (err) { if (err.name !== 'AbortError') throw err; }
+      } else {
+        showPicture(blob, name); // computers and older phones: show it to save
+      }
+    } catch (err) {
+      console.error(err);
+      flash(button, 'Couldn’t share');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function showPicture(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const sheet = openSheet(`
+      <h3>Your verse picture</h3>
+      <img class="verse-pic" src="${url}" alt="Picture of ${esc(verseRef(selected))}">
+      <p class="small-help">Save it, then send it on WhatsApp or post it as your status.</p>
+      <a class="save-pic" href="${url}" download="${esc(name)}">Save picture</a>`);
+    sheet.querySelector('#sheet-close').addEventListener('click', () => URL.revokeObjectURL(url));
+  }
+
   // ---------- router ----------
   // keep: re-draw the page in place (e.g. after changing Bible version) without closing the sheet or scrolling.
   async function route(keep = false) {
     if (!keep) closeSheet();
+    if (!keep) { clearSelection(); stopListening(); current = null; }
     const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
     let m;
     try {
       if (h === 'feel') renderFeelings();
+      else if (h === 'saved') await renderSaved();
       else if ((m = h.match(/^feel-([a-z]+)$/)) && feelings.find((f) => f.slug === m[1])) await renderFeeling(feelings.find((f) => f.slug === m[1]));
       else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)-reflection$/)) && bookBy(m[1])) await renderReflection(bookBy(m[1]), +m[2]);
       else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)$/)) && bookBy(m[1])) {
