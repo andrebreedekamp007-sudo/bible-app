@@ -385,8 +385,8 @@ button.trans:hover { color: var(--accent); }
   border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 999px;
   font-size: 0.7em; line-height: 1; padding: 3px 6px; margin: 0 2px; cursor: pointer; vertical-align: 0.15em;
 }
-.chapter-head .bookmark {
-  margin-left: auto; align-self: center; border: 1px solid var(--line); background: transparent;
+.head-actions { margin-left: auto; align-self: center; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.chapter-head .bookmark, .listen { border: 1px solid var(--line); background: transparent;
   border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 0.85rem; cursor: pointer; white-space: nowrap;
 }
 .chapter-head .bookmark[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
@@ -409,3 +409,12 @@ button.trans:hover { color: var(--accent); }
 .swdot { width: 12px; height: 12px; border-radius: 50%; background: var(--hlc); display: inline-block; }
 .saved-list .empty { color: var(--muted); }
 a.icon-btn { display: inline-flex; align-items: center; justify-content: center; color: var(--ink); text-decoration: none; padding: 0 10px; }
+
+/* ---------- Listen ---------- */
+.listen[id] { color: var(--accent); border-color: var(--accent); }
+.reflection .meta .listen { border: 1px solid var(--accent); background: transparent; border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+.reading { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 4px; transition: background 0.2s; }
+.player .top { flex-wrap: wrap; }
+.player .ref small { color: var(--muted); font-family: var(--font-ui); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; display: block; }
+.player .actions button { min-width: 44px; padding: 8px 12px; }
+.chapter-head .trans { text-align: left; }
