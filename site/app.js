@@ -255,7 +255,7 @@
       <div class="chapter-head">
         <div class="chapter-num">${ch}</div>
         <div><div class="book">${esc(book.name)}</div><button type="button" class="trans" id="trans" aria-label="Bible version: ${esc(ver.name)}. Change">${esc(ver.name)} ▾</button></div>
-        <button type="button" class="bookmark" id="bookmark" aria-pressed="false">☆ Save</button>
+        <div class="head-actions">${listenBtn('listen-chapter')}<button type="button" class="bookmark" id="bookmark" aria-pressed="false">☆ Save</button></div>
       </div>
       <div class="text"><p>${text}</p></div>
       ${reflection
@@ -283,7 +283,7 @@
       <article class="reflection">
         <div class="eyebrow">Reflection on ${esc(one(book))} ${ch}</div>
         <h1>${esc(r.title)}</h1>
-        <div class="meta"><span>${r.minutes} min read</span><a href="#${book.code.toLowerCase()}-${ch}">← Back to the chapter</a></div>
+        <div class="meta"><span>${r.minutes} min read</span>${listenBtn('listen-reflection')}<a href="#${book.code.toLowerCase()}-${ch}">← Back to the chapter</a></div>
         ${r.keyText ? `<blockquote class="key">${markName(esc(r.keyText))}<cite>${esc(one(book))} ${esc(r.keyRef)}</cite></blockquote>` : ''}
         <div class="body">${markName(r.html)}</div>
       </article>
@@ -355,7 +355,7 @@
   document.addEventListener('click', (e) => {
     if (e.target.closest('.name, a, button, #versebar')) return;
     const v = e.target.closest('.text .verse');
-    if (!v || !current) return;
+    if (!v || !current || listen) return;
     const n = +v.id.slice(1);
     if (selected.has(n)) { selected.delete(n); v.classList.remove('sel'); } else { selected.add(n); v.classList.add('sel'); }
     showVerseBar();
@@ -509,6 +509,126 @@
     if (t) { store.set('savedTab', t.dataset.saved); renderSaved(); }
   });
 
+  // ---------- listen (read aloud with the phone's own voice, free and offline) ----------
+  // Reads one verse (or paragraph) at a time so long chapters don't get cut off, and marks the part being read.
+  const speech = 'speechSynthesis' in window ? window.speechSynthesis : null;
+  let listen = null; // { parts: [{ el, text }], i, paused, title }
+  const RATES = [0.85, 1, 1.2];
+
+  function pickVoice() {
+    const voices = speech.getVoices().filter((v) => /^en/i.test(v.lang));
+    const pref = ['en-ZA', 'en-GB', 'en-AU', 'en-IE', 'en-US'];
+    for (const lang of pref) {
+      const v = voices.find((x) => x.lang.replace('_', '-') === lang && x.localService) || voices.find((x) => x.lang.replace('_', '-') === lang);
+      if (v) return v;
+    }
+    return voices[0] || null;
+  }
+  // Say "Lord", not "L-O-R-D".
+  const forSpeech = (t) => t.replace(/\bLORD\b/g, 'Lord').replace(/\bGOD\b/g, 'God');
+
+  function startListening(parts, title) {
+    if (!speech || !parts.length) return;
+    clearSelection();
+    stopListening();
+    listen = { parts, i: 0, paused: false, title };
+    showPlayer();
+    speakNext();
+  }
+  function speakNext() {
+    if (!listen) return;
+    document.querySelectorAll('.reading').forEach((el) => el.classList.remove('reading'));
+    if (listen.i >= listen.parts.length) { stopListening(); return; }
+    const part = listen.parts[listen.i];
+    part.el.classList.add('reading');
+    const r = part.el.getBoundingClientRect();
+    if (r.top < 70 || r.bottom > innerHeight - 120) part.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const u = new SpeechSynthesisUtterance(forSpeech(part.text));
+    const v = pickVoice();
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
+    u.rate = store.get('rate', 1);
+    const mine = listen;
+    u.onend = () => { if (listen === mine && !listen.paused) { listen.i++; speakNext(); } };
+    u.onerror = (e) => { if (listen === mine && e.error !== 'interrupted' && e.error !== 'canceled') { listen.i++; speakNext(); } };
+    speech.speak(u);
+    updatePlayer();
+  }
+  function stopListening() {
+    listen = null;
+    if (speech) speech.cancel();
+    document.querySelectorAll('.reading').forEach((el) => el.classList.remove('reading'));
+    document.getElementById('player')?.remove();
+  }
+  function togglePause() {
+    if (!listen) return;
+    // pause()/resume() is unreliable on Android, so pausing stops and resuming restarts the current verse.
+    listen.paused = !listen.paused;
+    if (listen.paused) speech.cancel(); else speakNext();
+    updatePlayer();
+  }
+  function showPlayer() {
+    let bar = document.getElementById('player');
+    if (bar) return;
+    bar = document.createElement('div');
+    bar.id = 'player';
+    bar.className = 'versebar player';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Listening');
+    bar.innerHTML = `<div class="wrap">
+        <div class="top"><span class="ref"><small>Listening</small> <span id="pl-title"></span></span>
+          <div class="actions">
+            <button type="button" data-pl="back" aria-label="Previous verse">⏮</button>
+            <button type="button" class="primary" data-pl="pause" id="pl-pause">Pause</button>
+            <button type="button" data-pl="next" aria-label="Next verse">⏭</button>
+            <button type="button" data-pl="rate" id="pl-rate" aria-label="Reading speed"></button>
+            <button type="button" class="x" data-pl="stop" aria-label="Stop listening">✕</button>
+          </div>
+        </div>
+      </div>`;
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-pl]');
+      if (!b || !listen) return;
+      const a = b.dataset.pl;
+      if (a === 'stop') stopListening();
+      if (a === 'pause') togglePause();
+      if (a === 'back' || a === 'next') {
+        listen.i = Math.max(0, Math.min(listen.parts.length - 1, listen.i + (a === 'next' ? 1 : -1)));
+        listen.paused = false; speech.cancel(); speakNext();
+      }
+      if (a === 'rate') {
+        const r = RATES[(RATES.indexOf(store.get('rate', 1)) + 1) % RATES.length];
+        store.set('rate', r);
+        updatePlayer();
+        if (!listen.paused) { speech.cancel(); speakNext(); }
+      }
+    });
+    document.body.append(bar);
+  }
+  function updatePlayer() {
+    const bar = document.getElementById('player');
+    if (!bar || !listen) return;
+    const part = listen.parts[listen.i];
+    bar.querySelector('#pl-title').textContent = part?.label || listen.title;
+    bar.querySelector('#pl-pause').textContent = listen.paused ? 'Play' : 'Pause';
+    const r = store.get('rate', 1);
+    bar.querySelector('#pl-rate').textContent = r === 1 ? '1×' : r < 1 ? 'Slow' : 'Fast';
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#listen-chapter') && current) {
+      const fromVerse = selected.size ? Math.min(...selected) : 1;
+      const parts = current.verses.filter(([v]) => v >= fromVerse).map(([v, t]) => ({ el: document.getElementById('v' + v), text: t, label: `${one(current.book)} ${current.ch}:${v}` }));
+      startListening(parts, `${one(current.book)} ${current.ch}`);
+    }
+    if (e.target.closest('#listen-reflection')) {
+      const els = [...document.querySelectorAll('.reflection h1, .reflection .key, .reflection .body :is(h2, h3, p, li)')];
+      const say = (el) => { const c = el.querySelector('cite'); const t = el.textContent.trim(); return c ? t.replace(c.textContent, ` ${c.textContent}`) : t; };
+      startListening(els.map((el) => ({ el, text: say(el) })).filter((x) => x.text), document.title.split(' · ')[0]);
+    }
+  });
+  window.addEventListener('pagehide', () => stopListening());
+  const listenBtn = (id) => (speech ? `<button type="button" class="listen" id="${id}">▶ Listen</button>` : '');
+
   // ---------- verse picture ----------
   // A square picture (good for WhatsApp, status and Instagram) drawn on a canvas.
   function wrapLines(ctx, text, width) {
@@ -609,7 +729,7 @@
   // keep: re-draw the page in place (e.g. after changing Bible version) without closing the sheet or scrolling.
   async function route(keep = false) {
     if (!keep) closeSheet();
-    if (!keep) { clearSelection(); current = null; }
+    if (!keep) { clearSelection(); stopListening(); current = null; }
     const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
     let m;
     try {
