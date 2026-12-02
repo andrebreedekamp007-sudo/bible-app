@@ -1028,7 +1028,9 @@
       const k = Math.max(S / w, S / h);
       ctx.drawImage(bg.img, (S - w * k) / 2, (S - h * k) / 2, w * k, h * k);
       const shade = ctx.createLinearGradient(0, 0, 0, S);
-      shade.addColorStop(0, 'rgba(0,0,0,0.38)'); shade.addColorStop(0.5, 'rgba(0,0,0,0.5)'); shade.addColorStop(1, 'rgba(0,0,0,0.42)');
+      // bg.shade (0 to 0.8) is how dark the layer over the photo is; the reader sets it with the slider.
+      const a = bg.shade ?? 0.45, dark = (k) => `rgba(0,0,0,${Math.min(1, a * k).toFixed(3)})`;
+      shade.addColorStop(0, dark(0.85)); shade.addColorStop(0.5, dark(1.1)); shade.addColorStop(1, dark(0.93));
       ctx.fillStyle = shade; ctx.fillRect(0, 0, S, S);
     } else {
     // Background: a colour from top-left to bottom-right, with a soft light from the top.
@@ -1123,7 +1125,7 @@
     const id = store.get('bg', 'green');
     if (id === 'photo') {
       if (!ownPhoto) { try { const d = localStorage.getItem('twt.bgPhoto'); if (d) ownPhoto = await loadOwnPhoto(d); } catch { /* none */ } }
-      if (ownPhoto) return { img: ownPhoto };
+      if (ownPhoto) return { img: ownPhoto, shade: store.get('shade', 45) / 100 };
     }
     return BACKGROUNDS.find((b) => b.id === id) || BACKGROUNDS[0];
   }
@@ -1141,6 +1143,9 @@
         ${BACKGROUNDS.map((b) => `<button type="button" class="bg-sw" data-bg="${b.id}" style="background:linear-gradient(135deg,${b.from},${b.to})" aria-label="${b.label} background"></button>`).join('')}
         <label class="bg-sw photo" data-bg="photo" aria-label="Use your own photo"><input type="file" accept="image/*" id="bg-file" hidden><span aria-hidden="true">+</span><small>Your photo</small></label>
       </div>
+      <label class="shade-ctl" id="shade-ctl" hidden>Photo brightness
+        <input type="range" id="shade" min="0" max="80" step="5" aria-label="How dark the layer over your photo is">
+      </label>
       <div class="pic-actions">
         ${canShare ? '<button type="button" class="save-pic" id="pic-share">Share</button>' : ''}
         <a class="save-pic ${canShare ? 'quiet' : ''}" id="pic-save" download="${esc(name)}">Save picture</a>
@@ -1150,7 +1155,16 @@
     const mark = () => {
       const id = store.get('bg', 'green');
       sheet.querySelectorAll('[data-bg]').forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.bg === id)));
+      sheet.querySelector('#shade-ctl').hidden = !(id === 'photo' && ownPhoto);
     };
+    // The slider runs from a dark photo (left) to the photo at full brightness (right); the words stay solid.
+    const slider = sheet.querySelector('#shade');
+    slider.value = 80 - store.get('shade', 45);
+    let pending = null;
+    slider.addEventListener('input', () => {
+      store.set('shade', 80 - +slider.value);
+      clearTimeout(pending); pending = setTimeout(redraw, 60);
+    });
     const redraw = async () => {
       blob = await drawVersePicture(text, ref, quoted, extra, await currentBg());
       if (url) URL.revokeObjectURL(url);
