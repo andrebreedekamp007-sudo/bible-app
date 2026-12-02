@@ -499,3 +499,8 @@ a.icon-btn.svg { padding: 0; min-width: 38px; }
 .daily-msg { margin: 0; color: var(--accent); font-weight: 600; min-height: 1.5em; }
 .daily-note { margin: 18px 0; padding: 14px 16px; border-radius: var(--radius); background: var(--story); }
 .settings-link { font-weight: 600; text-decoration: none; }
+.share-carry {
+  display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 16px; cursor: pointer;
+  border: 1px solid var(--accent); background: transparent; color: var(--accent);
+  border-radius: 999px; padding: 7px 16px; font-family: var(--font-ui); font-weight: 600; font-size: 0.9rem;
+}

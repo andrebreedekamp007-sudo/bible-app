@@ -293,6 +293,15 @@
       </article>
       ${feelNudge()}
       ${pager(book, ch)}`;
+    // "Something to carry with you": its first paragraph can be shared as a picture, with the book and chapter under it.
+    const carry = app.querySelector('.r-something-to-carry-with-you p');
+    if (carry) {
+      carry.insertAdjacentHTML('afterend', '<button type="button" class="share-carry" id="share-carry">Share as picture</button>');
+      // The short prayer goes on the picture too (the question to think about stays off).
+      const prayer = [...app.querySelectorAll('.r-something-to-carry-with-you p')].find((p) => /short prayer/i.test(p.querySelector('strong')?.textContent || ''));
+      const prayerText = prayer ? (prayer.querySelector('em')?.textContent || prayer.textContent.replace(/^[^:]*:\s*/, '')).trim() : '';
+      app.querySelector('#share-carry').addEventListener('click', (e) => sharePictureOf(e.currentTarget, carry.textContent.trim(), `${one(book)} ${ch}`, false, prayerText));
+    }
   }
 
   // ---------- choosing verses (tap a verse to share it) ----------
@@ -987,7 +996,8 @@
     return lines;
   }
 
-  async function drawVersePicture(text, ref) {
+  // extra: an optional second paragraph (e.g. a prayer), drawn in italics under the first.
+  async function drawVersePicture(text, ref, quoted = true, extra = '') {
     const S = 1080, pad = 110;
     const c = document.createElement('canvas');
     c.width = S; c.height = S;
@@ -1002,54 +1012,61 @@
     glow.addColorStop(0, 'rgba(255,240,200,0.22)'); glow.addColorStop(1, 'rgba(255,240,200,0)');
     ctx.fillStyle = glow; ctx.fillRect(0, 0, S, S);
 
-    // Verse text: shrink until it fits.
-    const quote = `“${text}”`;
-    const maxH = S - pad * 2 - 170;
-    let size = 64, lines, lh;
-    for (; size >= 26; size -= 2) {
-      ctx.font = `500 ${size}px Literata, Georgia, serif`;
-      lh = size * 1.38;
-      lines = wrapLines(ctx, quote, S - pad * 2);
-      if (lines.length * lh <= maxH) break;
+    // Text: shrink until it fits.
+    const paras = [{ t: quoted ? `“${text}”` : text, it: false }];
+    if (extra) paras.push({ t: extra, it: true });
+    const maxH = S - pad * 2 - 120;
+    let size = 64, lines, lh, gap, h;
+    const layout = () => {
+      lines = [];
+      paras.forEach((p, n) => {
+        ctx.font = `${p.it ? 'italic ' : ''}500 ${size}px Literata, Georgia, serif`;
+        wrapLines(ctx, p.t, S - pad * 2).forEach((t, m) => lines.push({ t, it: p.it, gapBefore: n > 0 && m === 0 }));
+      });
+      lh = size * 1.38; gap = size * 0.7;
+      h = lines.length * lh + gap * (paras.length - 1);
+    };
+    for (; size >= 24; size -= 2) { layout(); if (h <= maxH) break; }
+    if (h > maxH) { // very long text: cut it off with an ellipsis
+      while (lines.length && h > maxH) { lines.pop(); h -= lh; }
+      const last = lines[lines.length - 1];
+      last.t = last.t.replace(/[\s,;:.]*\S*$/, '') + (quoted && !extra ? '…”' : '…');
     }
-    if (lines.length * lh > maxH) { // very long passage: cut it off with an ellipsis
-      const keep = Math.floor(maxH / lh);
-      lines = lines.slice(0, keep);
-      lines[keep - 1] = lines[keep - 1].replace(/[\s,;:.]*\S*$/, '') + '…”';
-    }
-    const blockH = lines.length * lh + 30 + 50;
-    let y = (S - blockH) / 2 - 20 + size;
-    ctx.fillStyle = '#ffffff';
+    const blockH = h + 85;
+    let y = (S - blockH) / 2 + size;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    for (const l of lines) { ctx.fillText(l, S / 2, y); y += lh; }
+    for (const l of lines) {
+      if (l.gapBefore) y += gap;
+      ctx.font = `${l.it ? 'italic ' : ''}500 ${size}px Literata, Georgia, serif`;
+      ctx.fillStyle = l.it ? 'rgba(255,255,255,0.85)' : '#ffffff';
+      ctx.fillText(l.t, S / 2, y);
+      y += lh;
+    }
+    y -= lh - 10;
 
     // Reference
-    y += 30;
+    y += 85;
     ctx.fillStyle = '#d8b062';
     ctx.font = 'italic 500 40px Literata, Georgia, serif';
     ctx.fillText(ref, S / 2, y);
 
-    // Footer
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.font = '700 26px Figtree, system-ui, sans-serif';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
-    ctx.fillText('BIBLE · EVERY CHAPTER', S / 2, S - 70);
     return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
   }
 
-  async function sharePicture(button) {
-    const ref = `${verseRef(selected)} (${current.ver.short})`;
-    const text = selectedText();
+  const sharePicture = (button) => sharePictureOf(button, selectedText(), `${verseRef(selected)} (${current.ver.short})`, true);
+
+  // Share a picture of some text with its reference under it: a verse (in quotes) or a "something to carry with you" line.
+  async function sharePictureOf(button, text, ref, quoted, extra) {
     button.disabled = true;
     try {
-      const blob = await drawVersePicture(text, ref);
+      const blob = await drawVersePicture(text, ref, quoted, extra);
       const name = ref.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.png';
       const file = new File([blob], name, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try { await navigator.share({ files: [file], text: ref }); } catch (err) { if (err.name !== 'AbortError') throw err; }
       } else {
-        showPicture(blob, name); // computers and older phones: show it to save
+        showPicture(blob, name, ref); // computers and older phones: show it to save
       }
     } catch (err) {
       console.error(err);
@@ -1059,11 +1076,11 @@
     }
   }
 
-  function showPicture(blob, name) {
+  function showPicture(blob, name, ref) {
     const url = URL.createObjectURL(blob);
     const sheet = openSheet(`
-      <h3>Your verse picture</h3>
-      <img class="verse-pic" src="${url}" alt="Picture of ${esc(verseRef(selected))}">
+      <h3>Your picture</h3>
+      <img class="verse-pic" src="${url}" alt="Picture of ${esc(ref)}">
       <p class="small-help">Save it, then send it on WhatsApp or post it as your status.</p>
       <a class="save-pic" href="${url}" download="${esc(name)}">Save picture</a>`);
     sheet.querySelector('#sheet-close').addEventListener('click', () => URL.revokeObjectURL(url));
