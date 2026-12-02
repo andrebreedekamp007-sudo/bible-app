@@ -521,6 +521,9 @@ a.icon-btn.svg { padding: 0; min-width: 38px; }
 .bg-sw.photo[aria-pressed="true"] { border-style: solid; border-color: var(--ink); }
 .bg-sw.photo span { font-size: 1.3rem; line-height: 1; }
 .bg-sw.photo small { font-size: 0.85rem; }
+.shade-ctl { display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 0.9rem; }
+.shade-ctl[hidden] { display: none; }
+.shade-ctl input { width: min(280px, 100%); accent-color: var(--accent, #2d5b4e); }
 .pic-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .pic-actions .save-pic { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .save-pic.quiet { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
