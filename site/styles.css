@@ -223,7 +223,7 @@ h2.label {
   font-family: var(--font-text); font-weight: 700; font-size: clamp(1.9rem, 6.5vw, 2.6rem);
   line-height: 1.12; letter-spacing: -0.02em; margin: 6px 0 8px; text-wrap: balance;
 }
-.meta { color: var(--muted); font-size: 0.9rem; display: flex; gap: 14px; flex-wrap: wrap; }
+.meta { color: var(--muted); font-size: 0.9rem; display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
 .meta a { font-weight: 600; text-decoration: none; }
 .key {
   margin: 24px 0 8px; padding: 18px 20px; border-radius: var(--radius); background: var(--panel);
@@ -489,7 +489,8 @@ a.icon-btn.svg { padding: 0; min-width: 38px; }
   a.icon-btn.svg { min-width: 36px; }
   .feel-btn { padding: 0 11px; }
 }
-@media (max-width: 360px) { .crumb { display: none; } }
+/* Phones: the top bar has no room for the book name, so it is left out (the page itself names the book). */
+@media (max-width: 720px) { .crumb { display: none; } .brand { margin-right: auto; } }
 @media (max-width: 340px) { .bar .wrap { gap: 4px; } .brand { font-size: 0.92rem; } .feel-btn { padding: 0 9px; font-size: 0.9rem; } .icon-btn, a.icon-btn.svg { min-width: 34px; padding: 0 6px; } }
 .chapter-head .bookmark svg { vertical-align: -2px; }
 
@@ -525,3 +526,5 @@ a.icon-btn.svg { padding: 0; min-width: 38px; }
 .save-pic.quiet { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
 .sheet { max-height: 92vh; overflow-y: auto; }
 @media (max-height: 760px) { #pic-preview { max-width: 260px; } }
+
+.chapter-head a.book { display: block; color: inherit; text-decoration: none; }
