@@ -257,7 +257,7 @@
     app.innerHTML = `
       <div class="chapter-head">
         <div class="chapter-num">${ch}</div>
-        <div><div class="book">${esc(book.name)}</div><button type="button" class="trans" id="trans" aria-label="Bible version: ${esc(ver.name)}. Change">${esc(ver.name)} ▾</button></div>
+        <div><a class="book" href="#${book.code.toLowerCase()}">${esc(book.name)}</a><button type="button" class="trans" id="trans" aria-label="Bible version: ${esc(ver.name)}. Change">${esc(ver.name)} ▾</button></div>
         <div class="head-actions">${listenBtn('listen-chapter')}<button type="button" class="bookmark" id="bookmark" aria-pressed="false">☆ Save</button></div>
       </div>
       <p class="tap-hint">Tap a verse to share it as a picture, highlight it or add a note.</p>
