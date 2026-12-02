@@ -260,6 +260,7 @@
         <div><div class="book">${esc(book.name)}</div><button type="button" class="trans" id="trans" aria-label="Bible version: ${esc(ver.name)}. Change">${esc(ver.name)} ▾</button></div>
         <div class="head-actions">${listenBtn('listen-chapter')}<button type="button" class="bookmark" id="bookmark" aria-pressed="false">☆ Save</button></div>
       </div>
+      <p class="tap-hint">Tap a verse to share it as a picture, highlight it or add a note.</p>
       <div class="text"><p>${text}</p></div>
       ${reflection
         ? `<section class="after" aria-label="Reflection">
@@ -293,15 +294,21 @@
       </article>
       ${feelNudge()}
       ${pager(book, ch)}`;
-    // "Something to carry with you": its first paragraph can be shared as a picture, with the book and chapter under it.
-    const carry = app.querySelector('.r-something-to-carry-with-you p');
-    if (carry) {
-      carry.insertAdjacentHTML('afterend', '<button type="button" class="share-carry" id="share-carry">Share as picture</button>');
-      // The short prayer goes on the picture too (the question to think about stays off).
-      const prayer = [...app.querySelectorAll('.r-something-to-carry-with-you p')].find((p) => /short prayer/i.test(p.querySelector('strong')?.textContent || ''));
-      const prayerText = prayer ? (prayer.querySelector('em')?.textContent || prayer.textContent.replace(/^[^:]*:\s*/, '')).trim() : '';
-      app.querySelector('#share-carry').addEventListener('click', (e) => sharePictureOf(e.currentTarget, carry.textContent.trim(), `${one(book)} ${ch}`, false, prayerText));
-    }
+    // "Something to carry with you" and the short prayer can each be shared as their own picture,
+    // with the book and chapter under them. The question to think about is not shared.
+    const ref = `${one(book)} ${ch}`;
+    const carryPs = [...app.querySelectorAll('.r-something-to-carry-with-you p')];
+    const prayer = carryPs.find((p) => /short prayer/i.test(p.querySelector('strong')?.textContent || ''));
+    const carry = carryPs.find((p) => !p.querySelector('strong'));
+    const addShare = (el, label, getText) => {
+      if (!el) return;
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'share-carry'; btn.textContent = label;
+      btn.addEventListener('click', () => sharePictureOf(btn, getText(), ref, false));
+      el.after(btn);
+    };
+    addShare(carry, 'Share as picture', () => carry.textContent.trim());
+    addShare(prayer, 'Share prayer as picture', () => (prayer.querySelector('em')?.textContent || prayer.textContent.replace(/^[^:]*:\s*/, '')).trim());
   }
 
   // ---------- choosing verses (tap a verse to share it) ----------
@@ -372,6 +379,16 @@
     const n = +v.id.slice(1);
     if (selected.has(n)) { selected.delete(n); v.classList.remove('sel'); } else { selected.add(n); v.classList.add('sel'); }
     showVerseBar();
+  });
+
+  // Long-press on a verse (what many people try first on a phone) chooses it too, instead of the phone's text menu.
+  document.addEventListener('contextmenu', (e) => {
+    const v = e.target.closest('.text .verse');
+    if (!v || !current || listen || e.target.closest('.name, a, button')) return;
+    e.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    const n = +v.id.slice(1);
+    if (!selected.has(n)) { selected.add(n); v.classList.add('sel'); showVerseBar(); }
   });
 
   function flash(button, label) {
@@ -1064,7 +1081,8 @@
       const name = ref.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.png';
       const file = new File([blob], name, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], text: ref }); } catch (err) { if (err.name !== 'AbortError') throw err; }
+        // Picture only, no text: otherwise WhatsApp puts the text under the picture as a caption.
+        try { await navigator.share({ files: [file] }); } catch (err) { if (err.name !== 'AbortError') throw err; }
       } else {
         showPicture(blob, name, ref); // computers and older phones: show it to save
       }
