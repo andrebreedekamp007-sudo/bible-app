@@ -1014,20 +1014,32 @@
   }
 
   // extra: an optional second paragraph (e.g. a prayer), drawn in italics under the first.
-  async function drawVersePicture(text, ref, quoted = true, extra = '') {
+  // bg: a background from BACKGROUNDS, or { img } for the reader's own photo.
+  async function drawVersePicture(text, ref, quoted = true, extra = '', bg = BACKGROUNDS[0]) {
     const S = 1080, pad = 110;
     const c = document.createElement('canvas');
     c.width = S; c.height = S;
     const ctx = c.getContext('2d');
     try { await Promise.all([document.fonts.load('500 60px Literata'), document.fonts.load('italic 500 40px Literata'), document.fonts.load('700 30px Figtree')]); } catch { /* use fallback fonts */ }
 
-    // Background: deep olive-teal with a soft light from the top.
+    if (bg.img) {
+      // The reader's own photo, cropped to fill the square, darkened so the words stay readable.
+      const { naturalWidth: w, naturalHeight: h } = bg.img;
+      const k = Math.max(S / w, S / h);
+      ctx.drawImage(bg.img, (S - w * k) / 2, (S - h * k) / 2, w * k, h * k);
+      const shade = ctx.createLinearGradient(0, 0, 0, S);
+      shade.addColorStop(0, 'rgba(0,0,0,0.38)'); shade.addColorStop(0.5, 'rgba(0,0,0,0.5)'); shade.addColorStop(1, 'rgba(0,0,0,0.42)');
+      ctx.fillStyle = shade; ctx.fillRect(0, 0, S, S);
+    } else {
+    // Background: a colour from top-left to bottom-right, with a soft light from the top.
     const g = ctx.createLinearGradient(0, 0, S, S);
-    g.addColorStop(0, '#2d5b4e'); g.addColorStop(1, '#173329');
+    g.addColorStop(0, bg.from); g.addColorStop(1, bg.to);
     ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
     const glow = ctx.createRadialGradient(S * 0.5, -S * 0.1, 0, S * 0.5, -S * 0.1, S * 0.9);
     glow.addColorStop(0, 'rgba(255,240,200,0.22)'); glow.addColorStop(1, 'rgba(255,240,200,0)');
     ctx.fillStyle = glow; ctx.fillRect(0, 0, S, S);
+    }
+    if (bg.img) { ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 18; }
 
     // Text: shrink until it fits.
     const paras = [{ t: quoted ? `“${text}”` : text, it: false }];
@@ -1073,35 +1085,93 @@
 
   const sharePicture = (button) => sharePictureOf(button, selectedText(), `${verseRef(selected)} (${current.ver.short})`, true);
 
-  // Share a picture of some text with its reference under it: a verse (in quotes) or a "something to carry with you" line.
-  async function sharePictureOf(button, text, ref, quoted, extra) {
-    button.disabled = true;
-    try {
-      const blob = await drawVersePicture(text, ref, quoted, extra);
-      const name = ref.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.png';
-      const file = new File([blob], name, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        // Picture only, no text: otherwise WhatsApp puts the text under the picture as a caption.
-        try { await navigator.share({ files: [file] }); } catch (err) { if (err.name !== 'AbortError') throw err; }
-      } else {
-        showPicture(blob, name, ref); // computers and older phones: show it to save
-      }
-    } catch (err) {
-      console.error(err);
-      flash(button, 'Couldn’t share');
-    } finally {
-      button.disabled = false;
+  // Backgrounds for share pictures. The reader can also pick their own photo; it never leaves the phone.
+  const BACKGROUNDS = [
+    { id: 'green', label: 'Green', from: '#2d5b4e', to: '#173329' },
+    { id: 'navy', label: 'Navy', from: '#2b4a72', to: '#111f33' },
+    { id: 'plum', label: 'Plum', from: '#5e3355', to: '#2a1426' },
+    { id: 'clay', label: 'Clay', from: '#a4532f', to: '#4a1f10' },
+    { id: 'slate', label: 'Slate', from: '#4a5560', to: '#1a1f24' },
+    { id: 'gold', label: 'Gold', from: '#9a7426', to: '#3f2c08' },
+  ];
+  let ownPhoto = null; // the reader's photo for this visit (an Image)
+  async function loadOwnPhoto(src) {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return img;
+  }
+  // Shrink a photo to at most 1600 px so it draws fast and can be remembered on the phone.
+  async function readPhoto(file) {
+    const raw = await loadOwnPhoto(URL.createObjectURL(file));
+    const k = Math.min(1, 1600 / Math.max(raw.naturalWidth, raw.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(raw.naturalWidth * k); c.height = Math.round(raw.naturalHeight * k);
+    c.getContext('2d').drawImage(raw, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(raw.src);
+    const data = c.toDataURL('image/jpeg', 0.85);
+    try { localStorage.setItem('twt.bgPhoto', data); } catch { /* too big or blocked: use it for this visit only */ }
+    return loadOwnPhoto(data);
+  }
+  async function currentBg() {
+    const id = store.get('bg', 'green');
+    if (id === 'photo') {
+      if (!ownPhoto) { try { const d = localStorage.getItem('twt.bgPhoto'); if (d) ownPhoto = await loadOwnPhoto(d); } catch { /* none */ } }
+      if (ownPhoto) return { img: ownPhoto };
     }
+    return BACKGROUNDS.find((b) => b.id === id) || BACKGROUNDS[0];
   }
 
-  function showPicture(blob, name, ref) {
-    const url = URL.createObjectURL(blob);
+  // Share a picture of some text with its reference under it: a verse (in quotes), a "something to carry
+  // with you" paragraph or a prayer. Shows a preview first, where the reader can change the background.
+  async function sharePictureOf(button, text, ref, quoted, extra) {
+    const name = ref.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.png';
+    const canShare = !!navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/png' })], 'x.png', { type: 'image/png' })] });
+    let blob = null, url = null;
     const sheet = openSheet(`
       <h3>Your picture</h3>
-      <img class="verse-pic" src="${url}" alt="Picture of ${esc(ref)}">
-      <p class="small-help">Save it, then send it on WhatsApp or post it as your status.</p>
-      <a class="save-pic" href="${url}" download="${esc(name)}">Save picture</a>`);
-    sheet.querySelector('#sheet-close').addEventListener('click', () => URL.revokeObjectURL(url));
+      <img class="verse-pic" id="pic-preview" alt="Picture of ${esc(ref)}">
+      <div class="bg-choices" role="group" aria-label="Background">
+        ${BACKGROUNDS.map((b) => `<button type="button" class="bg-sw" data-bg="${b.id}" style="background:linear-gradient(135deg,${b.from},${b.to})" aria-label="${b.label} background"></button>`).join('')}
+        <label class="bg-sw photo" data-bg="photo" aria-label="Use your own photo"><input type="file" accept="image/*" id="bg-file" hidden><span aria-hidden="true">+</span><small>Your photo</small></label>
+      </div>
+      <div class="pic-actions">
+        ${canShare ? '<button type="button" class="save-pic" id="pic-share">Share</button>' : ''}
+        <a class="save-pic ${canShare ? 'quiet' : ''}" id="pic-save" download="${esc(name)}">Save picture</a>
+      </div>
+      <p class="small-help" id="pic-msg">${canShare ? 'Tap Share, then choose WhatsApp or your status.' : 'Save it, then send it on WhatsApp or post it as your status.'}</p>`);
+    const img = sheet.querySelector('#pic-preview');
+    const mark = () => {
+      const id = store.get('bg', 'green');
+      sheet.querySelectorAll('[data-bg]').forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.bg === id)));
+    };
+    const redraw = async () => {
+      blob = await drawVersePicture(text, ref, quoted, extra, await currentBg());
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      img.src = url;
+      sheet.querySelector('#pic-save').href = url;
+      mark();
+    };
+    sheet.querySelector('#sheet-close').addEventListener('click', () => { if (url) URL.revokeObjectURL(url); });
+    sheet.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-bg]');
+      if (b) { store.set('bg', b.dataset.bg); redraw(); }
+    });
+    // Tapping "Your photo" again when one is already chosen just uses it; choosing a new file replaces it.
+    sheet.querySelector('#bg-file').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      try { ownPhoto = await readPhoto(f); store.set('bg', 'photo'); await redraw(); } catch (err) { console.error(err); sheet.querySelector('#pic-msg').textContent = 'That photo couldn’t be opened. Try another one.'; }
+    });
+    sheet.querySelector('#pic-share')?.addEventListener('click', async (e) => {
+      if (!blob) return;
+      try {
+        // Picture only, no text: otherwise WhatsApp puts the text under the picture as a caption.
+        await navigator.share({ files: [new File([blob], name, { type: 'image/png' })] });
+      } catch (err) { if (err.name !== 'AbortError') flash(e.currentTarget, 'Couldn’t share'); }
+    });
+    await redraw();
   }
 
   // ---------- router ----------
