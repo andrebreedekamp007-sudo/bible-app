@@ -1080,12 +1080,18 @@
     ctx.font = 'italic 500 40px Literata, Georgia, serif';
     ctx.fillText(ref, S / 2, y);
 
+    // The app's name, small in the bottom-right corner (the name, not the web address, which may change).
+    ctx.textAlign = 'right';
+    ctx.font = '600 26px Figtree, system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.fillText(APP_NAME, S - 48, S - 44);
     return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
   }
 
   const sharePicture = (button) => sharePictureOf(button, selectedText(), `${verseRef(selected)} (${current.ver.short})`, true);
 
   // Backgrounds for share pictures. The reader can also pick their own photo; it never leaves the phone.
+  const APP_NAME = 'Bible – Every Chapter'; // shown on share pictures
   const BACKGROUNDS = [
     { id: 'green', label: 'Green', from: '#2d5b4e', to: '#173329' },
     { id: 'navy', label: 'Navy', from: '#2b4a72', to: '#111f33' },
