@@ -57,3 +57,24 @@ npm run serve   # http://localhost:8000
 ```
 
 `site/` is the whole website. Publish that folder to any static host.
+
+## Daily verse notification (one-time setup on Netlify)
+
+The daily verse is sent by two small Netlify functions in `netlify/functions/`:
+`push.mjs` keeps the sign-ups (in Netlify Blobs) and `daily-verse.mjs` runs every
+hour and sends the day's verse to readers who chose that hour. The list of verses
+is in `netlify/lib/verse-of-the-day.mjs`. Both are free on Netlify's free plan.
+
+It needs three settings, added once in Netlify under
+**Site configuration > Environment variables**:
+
+1. On any computer with Node installed, run `npx web-push generate-vapid-keys`.
+   It prints a public key and a private key.
+2. Add `VAPID_PUBLIC_KEY` (the public key) and `VAPID_PRIVATE_KEY` (the private key).
+   Keep the private key secret: never put it in GitHub.
+3. Add `VAPID_SUBJECT` as `mailto:` followed by an email address push services
+   can contact, for example `mailto:you@example.com`.
+4. Redeploy the site (**Deploys > Trigger deploy**).
+
+Until these are set, the Daily verse page tells readers it isn't switched on yet.
+Never change the keys once readers have signed up, or their sign-ups stop working.
