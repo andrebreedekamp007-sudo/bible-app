@@ -3,7 +3,7 @@
 // - Pages and code are fetched fresh when online, with the saved copy as the offline fallback.
 // - Every chapter and reflection you open is saved, so it can be read again offline.
 // Bump VERSION when the list of SHELL files changes.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `shell-${VERSION}`;
 const DATA_CACHE = 'data';
 const FONT_CACHE = 'fonts';
