@@ -418,3 +418,44 @@ a.icon-btn { display: inline-flex; align-items: center; justify-content: center;
 .player .ref small { color: var(--muted); font-family: var(--font-ui); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; display: block; }
 .player .actions button { min-width: 44px; padding: 8px 12px; }
 .chapter-head .trans { text-align: left; }
+
+/* ---------- Reading plans ---------- */
+.plan-today, .plan-nudge {
+  display: grid; gap: 4px; margin-top: 10px; padding: 14px 16px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-decoration: none;
+}
+.plan-today small, .plan-nudge span { color: var(--muted); font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.plan-today strong, .plan-nudge strong { font-family: var(--font-text); font-size: 1.1rem; }
+.plan-nudge strong { color: var(--accent); }
+.progress { display: block; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 6px; }
+.progress > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; min-width: 2px; }
+.plan-list { list-style: none; padding: 0; margin: 18px 0 40px; display: grid; gap: 10px; }
+.plan-list a { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); text-decoration: none; }
+.plan-list strong { font-family: var(--font-text); font-size: 1.15rem; }
+.plan-list span { color: var(--muted); }
+.plan-list .tag { color: var(--accent); font-weight: 600; font-size: 0.85rem; }
+.plan-progress { margin: 8px 0 0; font-weight: 600; }
+.start-plan, .stop-plan {
+  margin-top: 12px; border-radius: 999px; padding: 10px 20px; font-weight: 600; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent);
+}
+.stop-plan { background: transparent; color: var(--muted); border-color: var(--line); margin: 8px 0 40px; }
+.plan-days { list-style: none; padding: 0; margin: 20px 0; display: grid; gap: 8px; }
+.plan-days li { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); }
+.plan-days li.today { border-color: var(--accent); background: var(--panel); }
+.plan-days li.done { opacity: 0.7; }
+.plan-days .day {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel); font-weight: 700; font-size: 0.85rem; color: var(--muted);
+}
+.plan-days li.done .day { background: var(--accent); color: var(--accent-ink); }
+.plan-days .chs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
+.plan-days label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+.plan-days input { width: 20px; height: 20px; accent-color: var(--accent); }
+.plan-mark {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px;
+  padding: 12px 16px; border-radius: var(--radius); border: 1px solid var(--line);
+}
+.plan-mark span { color: var(--muted); font-size: 0.9rem; }
+.plan-mark button { border-radius: 999px; padding: 8px 16px; font-weight: 600; cursor: pointer; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); white-space: nowrap; }
+.plan-mark button[aria-pressed="true"] { background: transparent; color: var(--accent); }

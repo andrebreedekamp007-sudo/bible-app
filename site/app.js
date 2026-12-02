@@ -134,6 +134,7 @@
       ${feelingsCard()}
       <section>
         <a class="continue" href="${cont.href}"><div><small>${cont.label}</small><strong>${esc(cont.name)}</strong></div><span class="arrow" aria-hidden="true">→</span></a>
+        ${plansCard()}
       </section>
       <h2 class="label">Reflections ready</h2>
       <div class="ready">${withRefl.map((b) => `
@@ -268,6 +269,7 @@
              <a class="go" href="#${book.code.toLowerCase()}-${ch}-reflection">Read the full reflection · ${reflection.minutes} min →</a>
            </section>`
         : `<div class="after"><small>Reflection</small><span>A reflection on this chapter is coming soon.</span></div>`}
+      ${planBox(book, ch)}
       ${feelNudge()}
       ${pager(book, ch)}`;
     refreshMarks();
@@ -629,6 +631,146 @@
   window.addEventListener('pagehide', () => stopListening());
   const listenBtn = (id) => (speech ? `<button type="button" class="listen" id="${id}">▶ Listen</button>` : '');
 
+  // ---------- reading plans ----------
+  // A plan splits a list of chapters evenly over a number of days. Progress is the chapters ticked off,
+  // kept on this phone. "Today" is the first day not yet finished, so missing a day never leaves you behind.
+  const PLANS = [
+    { id: 'nt90', name: 'New Testament in 90 days', blurb: 'About 3 chapters a day, Matthew to Revelation.', days: 90, pick: (b) => b.testament === 'NT' },
+    { id: 'gospels30', name: 'The four Gospels in 30 days', blurb: 'The life of Jesus, about 3 chapters a day.', days: 30, pick: (b) => ['MAT', 'MRK', 'LUK', 'JHN'].includes(b.code) },
+    { id: 'psalms30', name: 'Psalms in 30 days', blurb: 'Five psalms a day for a month.', days: 30, pick: (b) => b.code === 'PSA' },
+    { id: 'bible365', name: 'The whole Bible in a year', blurb: 'Genesis to Revelation, about 3 chapters a day.', days: 365, pick: () => true },
+  ];
+  const planBy = (id) => PLANS.find((p) => p.id === id);
+  function planDays(plan) {
+    const chs = books.filter(plan.pick).flatMap((b) => Array.from({ length: b.chapters }, (_, i) => ({ code: b.code, ch: i + 1 })));
+    const days = [];
+    for (let d = 0; d < plan.days; d++) days.push(chs.slice(Math.round((d * chs.length) / plan.days), Math.round(((d + 1) * chs.length) / plan.days)));
+    return days;
+  }
+  const getPlans = () => store.get('plans', {}); // { nt90: { start: 1700000000000, read: ["MAT.1", ...] } }
+  const ckey = (x) => `${x.code}.${x.ch}`;
+  function planState(plan) {
+    const st = getPlans()[plan.id];
+    if (!st) return null;
+    const read = new Set(st.read);
+    const days = planDays(plan);
+    const doneDays = days.filter((d) => d.every((x) => read.has(ckey(x)))).length;
+    const today = days.findIndex((d) => !d.every((x) => read.has(ckey(x))));
+    return { st, read, days, doneDays, today };
+  }
+  const chName = (x) => `${one(bookBy(x.code))} ${x.ch}`;
+  // "Matthew 1-3", "Matthew 28, Mark 1-2"
+  function dayLabel(day) {
+    const groups = [];
+    for (const x of day) {
+      const g = groups[groups.length - 1];
+      if (g && g.code === x.code && g.to === x.ch - 1) g.to = x.ch; else groups.push({ code: x.code, from: x.ch, to: x.ch });
+    }
+    return groups.map((g) => `${one(bookBy(g.code))} ${g.from}${g.to > g.from ? '-' + g.to : ''}`).join(', ');
+  }
+  function setRead(planId, key, on) {
+    const plans = getPlans();
+    if (!plans[planId]) return;
+    const read = new Set(plans[planId].read);
+    if (on) read.add(key); else read.delete(key);
+    plans[planId].read = [...read];
+    store.set('plans', plans);
+  }
+
+  // Card for the home page: today's reading in each plan you follow.
+  function plansCard() {
+    const active = PLANS.map((p) => ({ p, s: planState(p) })).filter((x) => x.s);
+    if (!active.length) return `<a class="plan-nudge" href="#plans"><span>Reading plans</span><strong>Read the New Testament in 90 days →</strong></a>`;
+    return active.map(({ p, s }) => {
+      if (s.today < 0) return `<a class="plan-today" href="#plan-${p.id}"><small>${esc(p.name)}</small><strong>Finished! Well done.</strong></a>`;
+      const day = s.days[s.today];
+      const next = day.find((x) => !s.read.has(ckey(x))) || day[0];
+      return `<a class="plan-today" href="#${next.code.toLowerCase()}-${next.ch}">
+          <small>${esc(p.name)} · Day ${s.today + 1} of ${p.days}</small>
+          <strong>${esc(dayLabel(day))}</strong>
+          <span class="progress"><span style="width:${Math.round((s.doneDays / p.days) * 100)}%"></span></span>
+        </a>`;
+    }).join('');
+  }
+
+  function renderPlans() {
+    setCrumb('');
+    document.title = 'Reading plans · Every Chapter';
+    app.innerHTML = `
+      <div class="book-head">
+        <div class="eyebrow">Reading plans</div>
+        <h1>Read a little every day</h1>
+        <p>Pick a plan and we’ll show you each day’s chapters. Miss a day? No problem: it simply waits for you.</p>
+      </div>
+      <ul class="plan-list">${PLANS.map((p) => {
+        const s = planState(p);
+        return `<li><a href="#plan-${p.id}">
+          <strong>${esc(p.name)}</strong><span>${esc(p.blurb)}</span>
+          ${s ? `<span class="tag">${s.today < 0 ? 'Finished' : `Day ${s.today + 1} of ${p.days}`}</span><span class="progress"><span style="width:${Math.round((s.doneDays / p.days) * 100)}%"></span></span>` : `<span class="tag">${p.days} days</span>`}
+        </a></li>`;
+      }).join('')}</ul>`;
+  }
+
+  function renderPlan(plan) {
+    setCrumb('<a href="#plans">Plans</a>');
+    document.title = `${plan.name} · Every Chapter`;
+    const s = planState(plan);
+    const days = s ? s.days : planDays(plan);
+    const show = s ? Math.max(0, s.today < 0 ? 0 : s.today) : 0;
+    app.innerHTML = `
+      <div class="book-head">
+        <a class="back" href="#plans">← All plans</a>
+        <h1>${esc(plan.name)}</h1>
+        <p>${esc(plan.blurb)}</p>
+        ${s ? `<p class="plan-progress">${s.doneDays} of ${plan.days} days done</p><span class="progress"><span style="width:${Math.round((s.doneDays / plan.days) * 100)}%"></span></span>`
+          : `<button type="button" class="start-plan" data-start="${plan.id}">Start this plan</button>`}
+      </div>
+      <ol class="plan-days">${days.map((d, i) => {
+        const done = s && d.every((x) => s.read.has(ckey(x)));
+        return `<li class="${done ? 'done' : ''}${s && i === s.today ? ' today' : ''}" ${i === show ? 'id="plan-now"' : ''}>
+          <span class="day">${done ? '✓' : i + 1}</span>
+          <div><strong>${s && i === s.today ? 'Today · ' : ''}Day ${i + 1}</strong>
+          <div class="chs">${d.map((x) => `<label><input type="checkbox" data-read="${ckey(x)}" ${s ? '' : 'disabled'} ${s && s.read.has(ckey(x)) ? 'checked' : ''}><a href="#${x.code.toLowerCase()}-${x.ch}">${esc(chName(x))}</a></label>`).join('')}</div></div>
+        </li>`;
+      }).join('')}</ol>
+      ${s ? `<button type="button" class="stop-plan" data-stop="${plan.id}">Stop this plan</button>` : ''}`;
+    if (s && show > 2) document.getElementById('plan-now')?.scrollIntoView({ block: 'center' });
+  }
+
+  // On a chapter page: a "Mark as read" button for each plan the chapter is in.
+  function planBox(book, ch) {
+    const key = `${book.code}.${ch}`;
+    return PLANS.map((p) => ({ p, s: planState(p) })).filter(({ p, s }) => s && p.pick(book)).map(({ p, s }) => {
+      const done = s.read.has(key);
+      return `<div class="plan-mark"><span>${esc(p.name)}</span>
+        <button type="button" data-mark="${p.id}" data-key="${key}" aria-pressed="${done}">${done ? '✓ Read' : 'Mark as read'}</button></div>`;
+    }).join('');
+  }
+
+  document.addEventListener('click', (e) => {
+    const st = e.target.closest('[data-start]');
+    if (st) { const plans = getPlans(); plans[st.dataset.start] = { start: Date.now(), read: [] }; store.set('plans', plans); renderPlan(planBy(st.dataset.start)); return; }
+    const sp = e.target.closest('[data-stop]');
+    if (sp) {
+      if (!sp.dataset.sure) { sp.dataset.sure = '1'; sp.textContent = 'Tap again to stop and clear your progress'; return; }
+      const plans = getPlans(); delete plans[sp.dataset.stop]; store.set('plans', plans); renderPlan(planBy(sp.dataset.stop)); return;
+    }
+    const mk = e.target.closest('[data-mark]');
+    if (mk) {
+      const on = mk.getAttribute('aria-pressed') !== 'true';
+      setRead(mk.dataset.mark, mk.dataset.key, on);
+      mk.setAttribute('aria-pressed', String(on));
+      mk.textContent = on ? '✓ Read' : 'Mark as read';
+    }
+  });
+  document.addEventListener('change', (e) => {
+    const cb = e.target.closest('[data-read]');
+    if (!cb) return;
+    const id = location.hash.slice(1).toLowerCase().replace(/^plan-/, '');
+    setRead(id, cb.dataset.read, cb.checked);
+    renderPlan(planBy(id));
+  });
+
   // ---------- verse picture ----------
   // A square picture (good for WhatsApp, status and Instagram) drawn on a canvas.
   function wrapLines(ctx, text, width) {
@@ -735,6 +877,8 @@
     try {
       if (h === 'feel') renderFeelings();
       else if (h === 'saved') await renderSaved();
+      else if (h === 'plans') renderPlans();
+      else if ((m = h.match(/^plan-([a-z0-9]+)$/)) && planBy(m[1])) renderPlan(planBy(m[1]));
       else if ((m = h.match(/^feel-([a-z]+)$/)) && feelings.find((f) => f.slug === m[1])) await renderFeeling(feelings.find((f) => f.slug === m[1]));
       else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)-reflection$/)) && bookBy(m[1])) await renderReflection(bookBy(m[1]), +m[2]);
       else if ((m = h.match(/^([1-3]?[a-z]{2,3})-(\d+)$/)) && bookBy(m[1])) {
