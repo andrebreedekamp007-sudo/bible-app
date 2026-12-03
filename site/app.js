@@ -1015,9 +1015,12 @@
 
   // extra: an optional second paragraph (e.g. a prayer), drawn in italics under the first.
   // bg: a background from BACKGROUNDS, or { img } for the reader's own photo.
-  async function drawVersePicture(text, ref, quoted = true, extra = '', bg = BACKGROUNDS[0]) {
+  // place: where the words go and how big. x and y are the centre of the words (0 to 1 across and down),
+  // scale makes the words bigger or smaller than the size that fits. The words never go off the picture.
+  // c: the canvas to draw on (the preview), or a new one. Returns the canvas and where the words ended up.
+  async function drawVersePicture(text, ref, quoted = true, extra = '', bg = BACKGROUNDS[0], place = {}, c = document.createElement('canvas')) {
     const S = 1080, pad = 110;
-    const c = document.createElement('canvas');
+    const { x: px = 0.5, y: py = 0.5, scale = 1 } = place;
     c.width = S; c.height = S;
     const ctx = c.getContext('2d');
     try { await Promise.all([document.fonts.load('500 60px Literata'), document.fonts.load('italic 500 40px Literata'), document.fonts.load('700 30px Figtree')]); } catch { /* use fallback fonts */ }
@@ -1048,47 +1051,67 @@
     if (extra) paras.push({ t: extra, it: true });
     const maxH = S - pad * 2 - 120;
     let size = 64, lines, lh, gap, h;
+    // Smaller words also take up less width, so the whole block shrinks together.
+    let wrapW = S - pad * 2;
     const layout = () => {
       lines = [];
       paras.forEach((p, n) => {
         ctx.font = `${p.it ? 'italic ' : ''}500 ${size}px Literata, Georgia, serif`;
-        wrapLines(ctx, p.t, S - pad * 2).forEach((t, m) => lines.push({ t, it: p.it, gapBefore: n > 0 && m === 0 }));
+        wrapLines(ctx, p.t, wrapW).forEach((t, m) => lines.push({ t, it: p.it, gapBefore: n > 0 && m === 0 }));
       });
       lh = size * 1.38; gap = size * 0.7;
       h = lines.length * lh + gap * (paras.length - 1);
     };
     for (; size >= 24; size -= 2) { layout(); if (h <= maxH) break; }
-    if (h > maxH) { // very long text: cut it off with an ellipsis
-      while (lines.length && h > maxH) { lines.pop(); h -= lh; }
+    // The reader's size choice, kept small enough that the words and reference still fit on the picture.
+    const limit = scale > 1 ? S - 200 : maxH;
+    if (scale !== 1) {
+      wrapW = Math.min(S - 160, (S - pad * 2) * scale);
+      size = Math.max(20, Math.min(120, Math.round(size * scale)));
+      layout();
+      while (h > limit && size > 24) { size -= 2; layout(); }
+    }
+    if (h > limit) { // very long text: cut it off with an ellipsis
+      while (lines.length && h > limit) { lines.pop(); h -= lh; }
       const last = lines[lines.length - 1];
       last.t = last.t.replace(/[\s,;:.]*\S*$/, '') + (quoted && !extra ? '…”' : '…');
     }
-    const blockH = h + 85;
-    let y = (S - blockH) / 2 + size;
+    const refSize = Math.round(40 * Math.min(1.3, Math.max(0.6, scale))), refGap = Math.round(refSize * 2.1);
+    const blockH = h + refGap;
+    // How wide the words are, so they can be kept inside the picture wherever they are dragged.
+    let blockW = 0;
+    for (const l of lines) { ctx.font = `${l.it ? 'italic ' : ''}500 ${size}px Literata, Georgia, serif`; blockW = Math.max(blockW, ctx.measureText(l.t).width); }
+    ctx.font = `italic 500 ${refSize}px Literata, Georgia, serif`;
+    blockW = Math.max(blockW, ctx.measureText(ref).width);
+    const edge = 36, clamp = (v, lo, hi) => (lo > hi ? S / 2 : Math.min(hi, Math.max(lo, v)));
+    const cx = clamp(px * S, blockW / 2 + edge, S - blockW / 2 - edge);
+    const cy = clamp(py * S, blockH / 2 + edge, S - blockH / 2 - edge - 40);
+    let y = cy - blockH / 2 + size;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     for (const l of lines) {
       if (l.gapBefore) y += gap;
       ctx.font = `${l.it ? 'italic ' : ''}500 ${size}px Literata, Georgia, serif`;
       ctx.fillStyle = l.it ? 'rgba(255,255,255,0.85)' : '#ffffff';
-      ctx.fillText(l.t, S / 2, y);
+      ctx.fillText(l.t, cx, y);
       y += lh;
     }
     y -= lh - 10;
 
     // Reference
-    y += 85;
+    y += refGap;
     ctx.fillStyle = '#d8b062';
-    ctx.font = 'italic 500 40px Literata, Georgia, serif';
-    ctx.fillText(ref, S / 2, y);
+    ctx.font = `italic 500 ${refSize}px Literata, Georgia, serif`;
+    ctx.fillText(ref, cx, y);
 
     // The app's name, small in the bottom-right corner (the name, not the web address, which may change).
     ctx.textAlign = 'right';
     ctx.font = '600 26px Figtree, system-ui, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.72)';
     ctx.fillText(APP_NAME, S - 48, S - 44);
-    return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+    return { canvas: c, x: cx / S, y: cy / S, box: { x: cx - blockW / 2, y: cy - blockH / 2, w: blockW, h: blockH } };
   }
+  const pictureBlob = (c) => new Promise((resolve) => c.toBlob(resolve, 'image/png'));
 
   const sharePicture = (button) => sharePictureOf(button, selectedText(), `${verseRef(selected)} (${current.ver.short})`, true);
 
@@ -1138,7 +1161,8 @@
     let blob = null, url = null;
     const sheet = openSheet(`
       <h3>Your picture</h3>
-      <img class="verse-pic" id="pic-preview" alt="Picture of ${esc(ref)}">
+      <canvas class="verse-pic" id="pic-preview" role="img" aria-label="Picture of ${esc(ref)}"></canvas>
+      <p class="small-help pic-hint">Drag the words to move them. Pinch to make them bigger or smaller.</p>
       <div class="bg-choices" role="group" aria-label="Background">
         ${BACKGROUNDS.map((b) => `<button type="button" class="bg-sw" data-bg="${b.id}" style="background:linear-gradient(135deg,${b.from},${b.to})" aria-label="${b.label} background"></button>`).join('')}
         <label class="bg-sw photo" data-bg="photo" aria-label="Use your own photo"><input type="file" accept="image/*" id="bg-file" hidden><span aria-hidden="true">+</span><small>Your photo</small></label>
@@ -1151,7 +1175,8 @@
         <a class="save-pic ${canShare ? 'quiet' : ''}" id="pic-save" download="${esc(name)}">Save picture</a>
       </div>
       <p class="small-help" id="pic-msg">${canShare ? 'Tap Share, then choose WhatsApp or your status.' : 'Save it, then send it on WhatsApp or post it as your status.'}</p>`);
-    const img = sheet.querySelector('#pic-preview');
+    const canvas = sheet.querySelector('#pic-preview');
+    const place = { x: 0.5, y: 0.5, scale: 1 }; // fresh for every picture: each text is a different length
     const mark = () => {
       const id = store.get('bg', 'green');
       sheet.querySelectorAll('[data-bg]').forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.bg === id)));
@@ -1165,14 +1190,69 @@
       store.set('shade', 80 - +slider.value);
       clearTimeout(pending); pending = setTimeout(redraw, 60);
     });
-    const redraw = async () => {
-      blob = await drawVersePicture(text, ref, quoted, extra, await currentBg());
+    // Drawing the preview is quick; making the file to share or save is slower, so it waits until the reader stops.
+    let fileTimer = null, drawing = null, again = false;
+    const makeFile = async () => {
+      blob = await pictureBlob(canvas);
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(blob);
-      img.src = url;
       sheet.querySelector('#pic-save').href = url;
-      mark();
     };
+    const redraw = async (soon = false) => {
+      if (drawing) { again = true; return drawing; } // one drawing at a time; catch up with the latest after
+      drawing = (async () => {
+        do {
+          again = false;
+          const r = await drawVersePicture(text, ref, quoted, extra, await currentBg(), place, canvas);
+          place.x = r.x; place.y = r.y;
+        } while (again);
+      })();
+      await drawing; drawing = null;
+      mark();
+      clearTimeout(fileTimer);
+      blob = null;
+      if (soon) fileTimer = setTimeout(makeFile, 250); else await makeFile();
+    };
+    // Drag the words with one finger (or the mouse); pinch with two fingers (or use the mouse wheel) to size them.
+    const fingers = new Map(); // pointerId -> where it is on the picture (0 to 1)
+    let gesture = null;
+    const toPicture = (e) => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+    const setScale = (v) => { place.scale = Math.min(1.6, Math.max(0.5, v)); };
+    const startGesture = () => {
+      const pts = [...fingers.values()];
+      if (pts.length === 1) gesture = { kind: 'drag', dx: place.x - pts[0].x, dy: place.y - pts[0].y };
+      else if (pts.length >= 2) {
+        const [a, b] = pts;
+        gesture = { kind: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y) || 0.01, scale: place.scale,
+          dx: place.x - (a.x + b.x) / 2, dy: place.y - (a.y + b.y) / 2 };
+      } else gesture = null;
+      canvas.classList.toggle('dragging', !!gesture);
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      fingers.set(e.pointerId, toPicture(e));
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
+      startGesture();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!fingers.has(e.pointerId) || !gesture) return;
+      fingers.set(e.pointerId, toPicture(e));
+      const pts = [...fingers.values()];
+      if (gesture.kind === 'drag') { place.x = pts[0].x + gesture.dx; place.y = pts[0].y + gesture.dy; }
+      else {
+        const [a, b] = pts;
+        setScale(gesture.scale * Math.hypot(a.x - b.x, a.y - b.y) / gesture.dist);
+        place.x = (a.x + b.x) / 2 + gesture.dx; place.y = (a.y + b.y) / 2 + gesture.dy;
+      }
+      redraw(true);
+    });
+    const lift = (e) => {
+      if (!fingers.delete(e.pointerId)) return;
+      startGesture(); // a pinch that loses a finger carries on as a drag
+      redraw(true);
+    };
+    canvas.addEventListener('pointerup', lift);
+    canvas.addEventListener('pointercancel', lift);
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); setScale(place.scale * Math.exp(-e.deltaY / 400)); redraw(true); }, { passive: false });
     sheet.querySelector('#sheet-close').addEventListener('click', () => { if (url) URL.revokeObjectURL(url); });
     sheet.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-bg]');
@@ -1185,7 +1265,7 @@
       try { ownPhoto = await readPhoto(f); store.set('bg', 'photo'); await redraw(); } catch (err) { console.error(err); sheet.querySelector('#pic-msg').textContent = 'That photo couldn’t be opened. Try another one.'; }
     });
     sheet.querySelector('#pic-share')?.addEventListener('click', async (e) => {
-      if (!blob) return;
+      if (!blob) { clearTimeout(fileTimer); await makeFile(); }
       try {
         // Picture only, no text: otherwise WhatsApp puts the text under the picture as a caption.
         await navigator.share({ files: [new File([blob], name, { type: 'image/png' })] });
