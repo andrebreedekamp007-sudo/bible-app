@@ -300,13 +300,15 @@
     const carryPs = [...app.querySelectorAll('.r-something-to-carry-with-you p')];
     const prayer = carryPs.find((p) => /short prayer/i.test(p.querySelector('strong')?.textContent || ''));
     const carry = carryPs.find((p) => !p.querySelector('strong'));
-    const addShare = (el, label, getText) => {
+    const addShare = (el, label, getText, picRef = ref, quoted = false) => {
       if (!el) return;
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'share-carry'; btn.textContent = label;
-      btn.addEventListener('click', () => sharePictureOf(btn, getText(), ref, false));
+      btn.addEventListener('click', () => sharePictureOf(btn, getText(), picRef, quoted));
       el.after(btn);
     };
+    // The chapter's key verse at the top, shared in quotes with its verse number, like a verse from the chapter page.
+    addShare(app.querySelector('blockquote.key'), 'Share verse as picture', () => r.keyText.trim(), `${one(book)} ${r.keyRef} (WEB)`, true);
     addShare(carry, 'Share as picture', () => carry.textContent.trim());
     addShare(prayer, 'Share prayer as picture', () => (prayer.querySelector('em')?.textContent || prayer.textContent.replace(/^[^:]*:\s*/, '')).trim());
   }
