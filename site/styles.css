@@ -367,6 +367,9 @@ button.trans:hover { color: var(--accent); }
 .versebar button:disabled { opacity: 0.6; }
 .pager { margin-bottom: 170px; }
 .verse-pic { width: 100%; max-width: 360px; border-radius: 12px; justify-self: center; }
+canvas.verse-pic { display: block; margin: 0 auto; aspect-ratio: 1; height: auto; touch-action: none; cursor: grab; }
+canvas.verse-pic.dragging { cursor: grabbing; }
+.pic-hint { text-align: center; margin: 0; }
 .save-pic {
   justify-self: start; background: var(--accent); color: var(--accent-ink); text-decoration: none;
   border-radius: 999px; padding: 8px 18px; font-weight: 600;
