@@ -524,6 +524,13 @@ a.icon-btn.svg { padding: 0; min-width: 38px; }
 .bg-sw.photo[aria-pressed="true"] { border-style: solid; border-color: var(--ink); }
 .bg-sw.photo span { font-size: 1.3rem; line-height: 1; }
 .bg-sw.photo small { font-size: 0.85rem; }
+.ink-choices { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; font-size: 0.9rem; }
+.ink-choices span { width: 100%; text-align: center; }
+.ink-sw {
+  width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; cursor: pointer;
+  background: var(--ink-c); border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.ink-sw[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--paper) inset; }
 .shade-ctl { display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 0.9rem; }
 .shade-ctl[hidden] { display: none; }
 .shade-ctl input { width: min(280px, 100%); accent-color: var(--accent, #2d5b4e); }

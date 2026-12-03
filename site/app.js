@@ -1020,7 +1020,8 @@
   // c: the canvas to draw on (the preview), or a new one. Returns the canvas and where the words ended up.
   async function drawVersePicture(text, ref, quoted = true, extra = '', bg = BACKGROUNDS[0], place = {}, c = document.createElement('canvas')) {
     const S = 1080, pad = 110;
-    const { x: px = 0.5, y: py = 0.5, scale = 1 } = place;
+    const { x: px = 0.5, y: py = 0.5, scale = 1, ink = '#ffffff' } = place;
+    const darkInk = isDark(ink);
     c.width = S; c.height = S;
     const ctx = c.getContext('2d');
     try { await Promise.all([document.fonts.load('500 60px Literata'), document.fonts.load('italic 500 40px Literata'), document.fonts.load('700 30px Figtree')]); } catch { /* use fallback fonts */ }
@@ -1044,7 +1045,8 @@
     glow.addColorStop(0, 'rgba(255,240,200,0.22)'); glow.addColorStop(1, 'rgba(255,240,200,0)');
     ctx.fillStyle = glow; ctx.fillRect(0, 0, S, S);
     }
-    if (bg.img) { ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 18; }
+    // On a photo the words get a soft shadow so they stand out: dark behind light words, light behind dark words.
+    if (bg.img) { ctx.shadowColor = darkInk ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 18; }
 
     // Text: shrink until it fits.
     const paras = [{ t: quoted ? `“${text}”` : text, it: false }];
@@ -1092,15 +1094,17 @@
     for (const l of lines) {
       if (l.gapBefore) y += gap;
       ctx.font = `${l.it ? 'italic ' : ''}500 ${size}px Literata, Georgia, serif`;
-      ctx.fillStyle = l.it ? 'rgba(255,255,255,0.85)' : '#ffffff';
+      ctx.fillStyle = ink;
+      ctx.globalAlpha = l.it ? 0.88 : 1;
       ctx.fillText(l.t, cx, y);
+      ctx.globalAlpha = 1;
       y += lh;
     }
     y -= lh - 10;
 
     // Reference
     y += refGap;
-    ctx.fillStyle = '#d8b062';
+    ctx.fillStyle = darkInk ? '#7a5512' : '#d8b062'; // a deeper gold next to dark words
     ctx.font = `italic 500 ${refSize}px Literata, Georgia, serif`;
     ctx.fillText(ref, cx, y);
 
@@ -1117,6 +1121,17 @@
 
   // Backgrounds for share pictures. The reader can also pick their own photo; it never leaves the phone.
   const APP_NAME = 'Bible – Every Chapter'; // shown on share pictures
+  // Colours for the words on share pictures. The reference stays gold and the app name stays white.
+  const INKS = [
+    { id: 'white', label: 'White', c: '#ffffff' },
+    { id: 'cream', label: 'Cream', c: '#f5e9cc' },
+    { id: 'gold', label: 'Gold', c: '#e6c27a' },
+    { id: 'sky', label: 'Light blue', c: '#c4e4ff' },
+    { id: 'rose', label: 'Pink', c: '#f9cfd9' },
+    { id: 'black', label: 'Black', c: '#1b1b1b' },
+  ];
+  const isDark = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128; };
+  const currentInk = () => (INKS.find((i) => i.id === store.get('ink', 'white')) || INKS[0]).c;
   const BACKGROUNDS = [
     { id: 'green', label: 'Green', from: '#2d5b4e', to: '#173329' },
     { id: 'navy', label: 'Navy', from: '#2b4a72', to: '#111f33' },
@@ -1167,6 +1182,10 @@
         ${BACKGROUNDS.map((b) => `<button type="button" class="bg-sw" data-bg="${b.id}" style="background:linear-gradient(135deg,${b.from},${b.to})" aria-label="${b.label} background"></button>`).join('')}
         <label class="bg-sw photo" data-bg="photo" aria-label="Use your own photo"><input type="file" accept="image/*" id="bg-file" hidden><span aria-hidden="true">+</span><small>Your photo</small></label>
       </div>
+      <div class="ink-choices" role="group" aria-label="Text colour">
+        <span>Text colour</span>
+        ${INKS.map((i) => `<button type="button" class="ink-sw" data-ink="${i.id}" style="--ink-c:${i.c}" aria-label="${i.label} text"></button>`).join('')}
+      </div>
       <label class="shade-ctl" id="shade-ctl" hidden>Photo brightness
         <input type="range" id="shade" min="0" max="80" step="5" aria-label="How dark the layer over your photo is">
       </label>
@@ -1176,10 +1195,12 @@
       </div>
       <p class="small-help" id="pic-msg">${canShare ? 'Tap Share, then choose WhatsApp or your status.' : 'Save it, then send it on WhatsApp or post it as your status.'}</p>`);
     const canvas = sheet.querySelector('#pic-preview');
-    const place = { x: 0.5, y: 0.5, scale: 1 }; // fresh for every picture: each text is a different length
+    const place = { x: 0.5, y: 0.5, scale: 1, ink: currentInk() }; // position and size are fresh for every picture: each text is a different length
     const mark = () => {
       const id = store.get('bg', 'green');
       sheet.querySelectorAll('[data-bg]').forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.bg === id)));
+      const ink = store.get('ink', 'white');
+      sheet.querySelectorAll('[data-ink]').forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.ink === ink)));
       sheet.querySelector('#shade-ctl').hidden = !(id === 'photo' && ownPhoto);
     };
     // The slider runs from a dark photo (left) to the photo at full brightness (right); the words stay solid.
@@ -1257,6 +1278,8 @@
     sheet.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-bg]');
       if (b) { store.set('bg', b.dataset.bg); redraw(); }
+      const k = e.target.closest('button[data-ink]');
+      if (k) { store.set('ink', k.dataset.ink); place.ink = currentInk(); redraw(); }
     });
     // Tapping "Your photo" again when one is already chosen just uses it; choosing a new file replaces it.
     sheet.querySelector('#bg-file').addEventListener('change', async (e) => {
